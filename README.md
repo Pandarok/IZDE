@@ -6,7 +6,8 @@
 ## Что где лежит
 
 ```
-web/                     интерфейс (HTML/CSS/JS), работает с Supabase
+mobile/                  приложение для телефона (React Native + Expo), см. mobile/README.md
+web/                     сайт (HTML/CSS/JS), сейчас в нём панель координатора
 web/config.js            адрес проекта Supabase и публичный ключ
 supabase/migrations/     схема базы и права доступа (SQL)
 supabase/seed.sql        учебные заявки для демо
@@ -67,6 +68,18 @@ supabase link --project-ref <id проекта>
 ```bash
 supabase db push
 ```
+
+## Приложение для телефона
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Отсканируйте QR-код в Expo Go. Приложение подключается к тому же облачному проекту
+Supabase, что и сайт. Подробности, сборка APK и подключение к другому проекту —
+в [mobile/README.md](mobile/README.md).
 
 ## Сайт
 
@@ -133,4 +146,6 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest tests
 - [x] Подключить `web/` к Supabase: вход, заявки и фото вместо `localStorage`
 - [ ] Выложить `web/` на Cloudflare Pages / Netlify
 - [ ] Telegram-бот на Python: уведомления координаторам и заявителям
-- [ ] PWA: установка на телефон
+- [x] Приложение для заявителей на Expo (`mobile/`)
+- [ ] Панель координатора в приложении
+- [ ] Push-уведомления о смене статуса заявки

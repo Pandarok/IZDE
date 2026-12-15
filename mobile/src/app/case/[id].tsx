@@ -1,0 +1,201 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Image, Linking, Share, StyleSheet, Text, View } from 'react-native';
+
+import { TextField } from '@/components/fields';
+import { useToast } from '@/components/toast';
+import { Badge, Button, Card, Empty, H2, Loading, Muted, Notice, P, Photo, Screen, Summary } from '@/components/ui';
+import { config } from '@/config';
+import { useAuth } from '@/lib/auth';
+import {
+  ALL_FIELDS,
+  PUBLIC_FIELDS,
+  STATUS,
+  fetchCase,
+  posterUrl,
+  sendClarification,
+  type CaseBase,
+  type CaseEvent,
+  type CaseStatus,
+} from '@/lib/cases';
+import { ageText, category, fmtDate, fmtDateTime, fmtTime } from '@/lib/format';
+import { resolvePhotos } from '@/lib/photos';
+import { errText } from '@/lib/supabase';
+import { useLoader } from '@/lib/use-loader';
+import { colors } from '@/theme';
+
+export default function CaseScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { session } = useAuth();
+  const signedIn = !!session;
+  const load = useCallback(async () => {
+    const detail = await fetchCase(id, signedIn);
+    if (detail) await resolvePhotos(detail.data.photo_paths);
+    return detail;
+  }, [id, signedIn]);
+  const { data, loading, refreshing, refresh, reload } = useLoader(load);
+
+  if (loading) return <Screen><Loading /></Screen>;
+  if (!data) return <Screen><Empty>Заявка не найдена или у вас нет к ней доступа</Empty></Screen>;
+  const c = data.data;
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <Stack.Screen options={{ title: c.code }} />
+      <View style={s.head}>
+        <Photo path={c.photo_paths[0]} style={{ width: 90, height: 104 }} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={s.overline}>{c.code}</Text>
+          <Text style={s.name}>{c.full_name}</Text>
+          <Muted>{c.birth_year} г. р. · {category(c)} · {ageText(c)}</Muted>
+          <Badge status={c.status} />
+        </View>
+      </View>
+      {data.kind === 'own' ? (
+        <OwnCase c={data.data} events={data.events} requests={data.requests} onChanged={reload} />
+      ) : (
+        <PublicCase c={c} />
+      )}
+    </Screen>
+  );
+}
+
+function rows(c: Record<string, unknown>, keys?: string[]): [string, string][] {
+  return ALL_FIELDS.filter(f => !keys || keys.includes(f.key)).map(f => {
+    const v = c[f.key];
+    const text = f.kind === 'date' ? fmtDate(String(v ?? '')) : f.kind === 'time' ? fmtTime(String(v ?? '')) : String(v ?? '');
+    return [f.label, text];
+  });
+}
+
+function Photos({ paths }: { paths: string[] }) {
+  return (
+    <View style={s.photos}>
+      {paths.map(p => (
+        <Photo key={p} path={p} style={s.photo} />
+      ))}
+    </View>
+  );
+}
+
+// --- Опубликованная ориентировка (видит любой) ---------------------------------
+
+function PublicCase({ c }: { c: CaseBase }) {
+  const [poster, setPoster] = useState(true);
+  const url = posterUrl(c.code);
+  const share = () =>
+    Share.share({
+      message: `Внимание, розыск! ${c.full_name}, ${c.birth_year} г. р. Пропал(а) ${fmtDate(c.missing_date)}, ${c.place}. Видели этого человека? Звоните ${config.hotline}.\n${url}`,
+    });
+
+  return (
+    <>
+      <Notice title="Видели этого человека?" icon="phone">
+        <Text style={{ color: colors.peachText, fontSize: 15 }}>Сразу звоните в милицию.</Text>
+      </Notice>
+      <Button title={`Позвонить ${config.hotline}`} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
+      <Button title="Поделиться ориентировкой" icon="share" variant="outline" onPress={share} style={{ marginTop: 10 }} />
+      {poster ? (
+        <Image source={{ uri: url }} style={s.poster} resizeMode="contain" onError={() => setPoster(false)} accessibilityLabel="Ориентировка" />
+      ) : null}
+      <H2>Обстоятельства</H2>
+      <Card>
+        <Summary rows={rows(c, PUBLIC_FIELDS)} />
+        <Photos paths={c.photo_paths} />
+      </Card>
+      {config.demoMode || c.is_demo ? <Muted>Учебное объявление. Не распространяйте как реальный розыск.</Muted> : null}
+    </>
+  );
+}
+
+// --- Своя заявка (видит заявитель) --------------------------------------------
+
+type OwnProps = {
+  c: CaseBase & Record<string, unknown>;
+  events: CaseEvent[];
+  requests: { id: number; message: string; created_at: string; resolved_at: string | null }[];
+  onChanged: () => void;
+};
+
+function OwnCase({ c, events, requests, onChanged }: OwnProps) {
+  const toast = useToast();
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const send = async () => {
+    if (!message.trim()) return;
+    setSending(true);
+    try {
+      await sendClarification(c.id, message);
+      setMessage('');
+      toast('Запрос отправлен координатору');
+      onChanged();
+    } catch (e) {
+      toast(errText(e));
+    }
+    setSending(false);
+  };
+
+  return (
+    <>
+      <Timeline status={c.status} />
+      {events.length ? (
+        <Card>
+          {events.map(ev => (
+            <P key={ev.id}>{fmtDateTime(ev.created_at)} — {STATUS[ev.to_status]}</P>
+          ))}
+        </Card>
+      ) : null}
+
+      <H2>Запрос на уточнение</H2>
+      <TextField label="Что нужно исправить или добавить?" value={message} onChange={setMessage} multiline testID="clarification" />
+      <Button title="Отправить координатору" variant="outline" loading={sending} disabled={!message.trim()} onPress={send} style={{ marginTop: 12 }} />
+      {requests.length ? (
+        <Card style={{ marginTop: 12 }}>
+          {requests.map(r => (
+            <View key={r.id} style={{ marginBottom: 8 }}>
+              <P>{r.message}</P>
+              <Muted>{fmtDateTime(r.created_at)} · {r.resolved_at ? 'решено' : 'ожидает ответа'}</Muted>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      <H2>Ваши данные</H2>
+      <Card>
+        <Summary rows={[...rows(c), ['Согласие на публикацию', c.consent_publication ? 'Да' : 'Нет']]} />
+        <Photos paths={c.photo_paths} />
+      </Card>
+    </>
+  );
+}
+
+function Timeline({ status }: { status: CaseStatus }) {
+  const order: CaseStatus[] = ['new', 'in_review', 'published', 'closed'];
+  const labels = ['Заявка получена', 'Проверка координатором', 'Ориентировка опубликована', 'Поиск завершён'];
+  const idx = order.indexOf(status);
+  return (
+    <Card>
+      <H2 style={{ marginTop: 0 }}>Статус обращения</H2>
+      {labels.map((label, i) => (
+        <View key={label} style={s.tlRow}>
+          <View style={[s.dot, i < idx && { backgroundColor: colors.green }, i === idx && { backgroundColor: colors.accent }]} />
+          <Text style={[s.tlText, i > idx && { color: colors.muted }]}>{label}</Text>
+        </View>
+      ))}
+      {idx < 0 ? <Badge status={status} /> : null}
+    </Card>
+  );
+}
+
+const s = StyleSheet.create({
+  head: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 8 },
+  overline: { fontSize: 12, letterSpacing: 1, fontWeight: '800', color: colors.muted },
+  name: { fontSize: 23, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
+  photos: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  photo: { flex: 1, maxWidth: '32%', height: undefined, aspectRatio: 3 / 4 },
+  poster: { width: '100%', aspectRatio: 900 / 1125, marginTop: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  tlRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  dot: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#bac3c6' },
+  tlText: { fontSize: 15, color: colors.ink },
+});

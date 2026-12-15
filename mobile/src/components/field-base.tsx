@@ -1,0 +1,82 @@
+// Базовые части полей формы: подпись, ошибка, текстовое поле, стили.
+
+import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+
+import { colors, radius } from '@/theme';
+
+export function Label({ text, required, error }: { text: string; required?: boolean; error?: string }) {
+  return (
+    <Text style={[fieldStyles.label, error ? { color: colors.red } : null]}>
+      {text}
+      {required ? ' *' : ''}
+    </Text>
+  );
+}
+
+export function ErrorText({ text }: { text?: string }) {
+  return text ? <Text style={fieldStyles.error}>{text}</Text> : null;
+}
+
+type TextFieldProps = {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  keyboardType?: KeyboardTypeOptions;
+  secure?: boolean;
+  autoComplete?: 'email' | 'password' | 'new-password' | 'tel' | 'name' | 'off';
+  error?: string;
+  required?: boolean;
+  testID?: string;
+};
+
+export function TextField(p: TextFieldProps) {
+  return (
+    <View>
+      <Label text={p.label} required={p.required} error={p.error} />
+      <TextInput
+        testID={p.testID}
+        accessibilityLabel={p.label}
+        value={p.value}
+        onChangeText={p.onChange}
+        placeholder={p.placeholder}
+        placeholderTextColor="#9aa3aa"
+        multiline={p.multiline}
+        keyboardType={p.keyboardType}
+        secureTextEntry={p.secure}
+        autoComplete={p.autoComplete}
+        autoCapitalize={p.keyboardType === 'email-address' || p.secure ? 'none' : 'sentences'}
+        style={[fieldStyles.input, p.multiline && fieldStyles.textarea, p.error ? { borderColor: colors.red } : null]}
+      />
+      <ErrorText text={p.error} />
+    </View>
+  );
+}
+
+export const fieldStyles = StyleSheet.create({
+  label: { fontWeight: '700', fontSize: 14, color: colors.ink, marginTop: 14, marginBottom: 7 },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    borderRadius: 12,
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: colors.ink,
+    backgroundColor: colors.white,
+  },
+  textarea: { minHeight: 90, textAlignVertical: 'top' },
+  error: { color: colors.red, fontSize: 13, fontWeight: '600', marginTop: 5 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.white, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14 },
+  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipText: { fontSize: 14, color: colors.ink, fontWeight: '600' },
+  checkRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10 },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.accentDark, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  boxOn: { backgroundColor: colors.accentDark },
+  checkLabel: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.ink },
+  picker: { borderWidth: 1, borderColor: colors.inputBorder, borderRadius: radius.md, minHeight: 52, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: colors.white },
+  pickerText: { fontSize: 16, color: colors.ink },
+});
