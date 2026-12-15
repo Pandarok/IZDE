@@ -1,77 +1,726 @@
 "use strict";
-const $=s=>document.querySelector(s), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const icons={home:'<path d="m3 10 9-7 9 7v10H4V10"/><path d="M9 20v-7h6v7"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',arrow:'<path d="m15 18-6-6 6-6"/>',next:'<path d="m9 18 6-6-6-6"/>',shield:'<path d="M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<path d="m5 12 4 4L19 6"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3zM10 21h4"/>',edit:'<path d="m15 4 5 5-11 11H4v-5zM12 7l5 5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',logout:'<path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4"/>'};
-const ico=n=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(icons[n]||icons.info)+'</svg>';
-const btn=(t,action,cls="")=>'<button class="btn '+cls+'" onclick="'+action+'">'+t+'</button>';
-const districts=["Ленинский","Октябрьский","Первомайский","Свердловский","Другой / неизвестно"];
-const categories=["Дети","Подростки","Взрослые","Пожилые"], statuses=["Новая","На проверке","Требуется уточнение","Опубликована (демо)","Поиск завершён","Отклонена"];
-const demoPhoto=(variant=0,full=false)=>{const colors=["#d5c7ae","#c2d4d1","#d9b7a7"];return "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 280"><rect width="220" height="280" fill="'+colors[variant%3]+'"/><circle cx="110" cy="'+(full?70:91)+'" r="'+(full?29:46)+'" fill="#edc3a0"/><path d="M64 89Q60 29 110 35Q161 30 157 92Q136 55 110 60Q88 75 64 89" fill="#5e5147"/><path d="M'+(full?'83 115 Q110 102 137 115 L150 199 L134 199 L132 265 H112 L110 202 L105 265 H87 L83 199 H70 Z':'22 280V230Q24 154 110 154Q196 154 198 230V280Z')+'" fill="'+["#485861","#758b7a","#b76d48"][variant%3]+'"/><circle cx="94" cy="91" r="3" fill="#263440"/><circle cx="126" cy="91" r="3" fill="#263440"/><path d="M100 112q10 6 20 0" stroke="#935b4b" stroke-width="2" fill="none"/><text x="110" y="272" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#fff">ДЕМО</text></svg>')};
-const base={reg:"DEMO-0001",investigator:"Учебный следователь",investphone:"+996 000 000 000",district:"Ленинский",gender:"Не указано",time:"12:30",place:"Учебный адрес, Бишкек",destination:"Неизвестно",height:"165",weight:"65",build:"Среднее",marks:"Нет сведений",clothes:"Куртка, тёмные брюки, обувь",health:"Нет",healthnote:"Нет",capacity:"Неизвестно",disability:"Нет",phone:"Нет сведений",social:"Нет сведений",applicant:"Учебный заявитель",applicantphone:"+996 000 000 000",consent:true,police:true,rules:true,verified:true};
-const seeds=[{...base,id:"IZ-0041",name:"Учебный случай А",year:"1954",date:"2026-12-14",health:"Деменция / нарушения памяти",healthnote:"Учебная запись",status:"Новая",photos:[demoPhoto(0),demoPhoto(0,true)],history:["2026-09-02 — Поиск завершён","2026-06-11 — Поиск завершён"],mine:false,verified:false},{...base,id:"IZ-0040",name:"Учебный случай Б",year:"2010",date:"2026-12-13",status:"На проверке",photos:[demoPhoto(1),demoPhoto(1,true)],history:[],mine:false,verified:false},{...base,id:"IZ-0039",name:"Учебный случай В",year:"1993",date:"2026-12-12",status:"Опубликована (демо)",photos:[demoPhoto(2),demoPhoto(2,true)],history:[],mine:false},{...base,id:"IZ-0038",name:"Учебный случай Г",year:"2017",date:"2026-12-10",status:"Поиск завершён",photos:[demoPhoto(1)],history:[],mine:true}];
-function read(){try{return JSON.parse(localStorage.getItem("izde-v1"))||seeds}catch{return seeds}}
-let cases=read(),role=sessionStorage.getItem("izde-role")||"user",page=role==="admin"?"dashboard":"home",step=0,draft={},selected=null,filters={q:"",cat:"Все",status:"Все",health:"Все",repeat:false};
-const save=()=>{try{localStorage.setItem("izde-v1",JSON.stringify(cases))}catch{toast("Не удалось сохранить: память браузера заполнена.")}};
-const age=c=>Math.max(0,Number((c.date||"2026").slice(0,4))-Number(c.year));const cat=c=>age(c)<=12?"Дети":age(c)<=17?"Подростки":age(c)<=59?"Взрослые":"Пожилые";
-function toast(s){const a=$("#toast");a.textContent=s;a.className="toast";clearTimeout(window.tt);window.tt=setTimeout(()=>a.className="",3500)}
-function go(p){page=p;render();window.scrollTo(0,0)}
-function switchRole(r){role=r;sessionStorage.setItem("izde-role",r);filters={q:"",cat:"Все",status:"Все",health:"Все",repeat:false};go(r==="admin"?"dashboard":"home")}
-function openCase(id){selected=id;go("detail")}function getCase(){return cases.find(c=>c.id===selected)}
-function badge(s){return '<span class="badge '+(s.includes("завершён")||s.includes("Опубликована")?"green":s.includes("уточнение")||s==="Отклонена"?"red":s==="Новая"?"":"gray")+'">'+esc(s)+'</span>'}
-function caseCard(c){return '<button class="case" onclick="openCase(\''+c.id+'\')"><div class="avatar">'+(c.photos?.[0]?'<img alt="Учебная иллюстрация" src="'+esc(c.photos[0])+'">':ico("user"))+'</div><div class="copy"><h3>'+esc(c.name)+'</h3><small>'+esc(c.id)+' · '+cat(c)+' · '+age(c)+' лет*</small>'+badge(c.status)+'</div>'+ico("next")+'</button>'}
-function header(){return '<header><div class="brand">izde<span>.</span><small>'+(role==="admin"?"КООРДИНАТОР":"ПОИСК И ПОМОЩЬ")+'</small></div><button class="iconbtn" aria-label="Режимы доступа" onclick="go(\'profile\')">'+ico("user")+'</button></header><div class="demo">'+ico("info")+' Учебный прототип · Только вымышленные данные</div>'}
-function nav(){const items=role==="admin"?[["dashboard","grid","Обзор"],["applications","list","Заявки"],["database","db","База"],["profile","user","Профиль"]]:[["home","home","Главная"],["catalog","search","Поиск"],["mine","list","Заявки"],["profile","user","Профиль"]];return '<nav class="nav">'+items.map(([p,i,l])=>'<button class="'+(page===p?"active":"")+'" onclick="go(\''+p+'\')">'+ico(i)+l+'</button>').join("")+'</nav>'}
-function render(){let content=({home,profile,rules,form,mine,catalog,dashboard,applications,database,detail,edit,poster,success,clarify})[page]?.()||home();$("#app").innerHTML=header()+'<main class="screen">'+content+'</main>'+nav();if(page==="poster")drawPoster();}
-function home(){return '<div class="hero"><div class="overline" style="color:#f2b78b">Бишкек · Помощь близким</div><h1 style="margin-top:10px">Вместе найдём близких</h1><p>Подайте заявку и помогите координаторам быстрее подготовить ориентировку.</p>'+btn(ico("plus")+" Подать заявку","start()")+'</div><div class="two"><button class="quick" onclick="go(\'catalog\')">'+ico("search")+'<b>Ориентировки</b><small>Активные поиски</small></button><button class="quick" onclick="go(\'mine\')">'+ico("list")+'<b>Мои заявки</b><small>Проверка статуса</small></button></div><div class="section-title"><h2>Активные поиски</h2><button onclick="go(\'catalog\')">Все</button></div>'+cases.filter(c=>c.status==="Опубликована (демо)").map(caseCard).join("")+'<div class="notice"><strong>'+ico("shield")+' Сначала — заявление в милицию</strong>Без зарегистрированного заявления SOB.KG не принимает обращение на розыск.</div>'}
-function profile(){return '<div class="rolebox"><div class="brand">izde<span>.</span></div><h1>Режим работы</h1><p class="muted">Выберите роль для проверки прототипа. Это демонстрационное переключение, не защищённая авторизация.</p></div><div class="stack">'+btn(ico("user")+" Войти как заявитель","switchRole(\'user\')",role==="user"?"":"outline")+btn(ico("shield")+" Войти как координатор","switchRole(\'admin\')",role==="admin"?"":"outline")+'</div><hr class="divider"><p class="muted">Данные остаются в этом браузере. Не вводите настоящие сведения, номера телефонов или фотографии.</p>'+btn("Сбросить учебные данные","resetDemo()","outline")}
-function resetDemo(){if(confirm("Удалить все созданные учебные заявки и восстановить примеры?")){cases=structuredClone(seeds);save();draft={};go("home");toast("Учебные данные восстановлены")}}
-function start(){draft={photos:[],police:false,rules:false,consent:false};step=0;go("rules")}
-function rules(){return '<button class="link" onclick="go(\'home\')">'+ico("arrow")+' Назад</button><h1 style="margin-top:17px">Перед подачей заявки</h1><div class="notice warning"><strong>'+ico("shield")+' Обязательное условие</strong>Заявление о розыске должно быть зарегистрировано в милиции. Без номера ЕРПП и данных следователя обращение не принимается.</div><h2>Подготовьте</h2><div class="card stack"><div class="row">'+ico("check")+' Номер регистрации ЕРПП</div><div class="row">'+ico("check")+' Ф.И.О. и телефон следователя</div><div class="row">'+ico("check")+' 2–3 фотографии</div></div><h2>Правила SOB.KG</h2><div class="card"><p>Право на публикацию ориентировки остаётся за организацией.</p><p>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</p><p>При нарушении условий ориентировка может быть удалена, поиск остановлен. Организация указывает, что после завершения поиска ориентировки не удаляются.</p></div><label class="check"><input type="checkbox" '+(draft.police?"checked":"")+' onchange="draft.police=this.checked;updateRule()">Заявление зарегистрировано в милиции</label><label class="check"><input type="checkbox" '+(draft.rules?"checked":"")+' onchange="draft.rules=this.checked;updateRule()">Я ознакомился(ась) с правилами</label><button id="ruleNext" class="btn" '+(draft.police&&draft.rules?"":"disabled")+' onclick="step=0;go(\'form\')">Продолжить</button>'}
-function updateRule(){$("#ruleNext").disabled=!(draft.police&&draft.rules)}
-const steps=[
-{title:"Заявление в милиции",sub:"Данные из зарегистрированного заявления.",fields:[["reg","Регистрационный номер ЕРПП","text","DEMO-0002"],["investigator","Ф.И.О. следователя","text","Фамилия Имя Отчество"],["investphone","Телефон следователя","tel","+996 000 000 000"],["district","Район следователя","select",districts]]},
-{title:"Данные пропавшего",sub:"Введите информацию о человеке.",fields:[["name","Ф.И.О. пропавшего","text","Фамилия Имя Отчество"],["year","Год рождения","number","1980"],["gender","Пол","select",["Женский","Мужской","Не указано"]]]},
-{title:"Обстоятельства исчезновения",sub:"Когда и где человека видели в последний раз?",fields:[["date","Дата исчезновения","date"],["time","Время исчезновения","time"],["place","Место исчезновения","text","Город, улица, ориентир"],["destination","Куда направлялся человек?","textarea","Если неизвестно, укажите это"]]},
-{title:"Внешность и одежда",sub:"Укажите известные приметы.",fields:[["height","Рост (см)","text","165 или неизвестно"],["weight","Вес (кг)","text","65 или неизвестно"],["build","Телосложение","select",["Худощавое","Среднее","Плотное","Неизвестно"]],["marks","Особые приметы","textarea","Шрамы, татуировки или нет сведений"],["clothes","Во что был одет(а)","textarea","Одежда, обувь, аксессуары"]]},
-{title:"Особенности здоровья",sub:"Доступно только координатору. Не указывайте реальные диагнозы.",fields:[["health","Особенности здоровья","select",["Нет","Неизвестно","Деменция / нарушения памяти","Особенности развития","Психическое заболевание","Другое"]],["healthnote","Уточнение","textarea","Нет / неизвестно / учебное описание"],["capacity","Признан(а) недееспособным(ой)","select",["Да","Нет","Неизвестно"]],["disability","Группа инвалидности","select",["Нет","I","II","III","Неизвестно"]]]},
-{title:"Фото и контакты",sub:"Добавьте 2–3 учебных изображения и известные контакты.",fields:[["phone","Номера телефонов пропавшего","text","Нет сведений"],["social","Ссылки на соцсети","textarea","Нет сведений"]]},
-{title:"Заявитель и согласие",sub:"Проверьте контактную информацию.",fields:[["applicant","Ф.И.О. заявителя","text","Учебный заявитель"],["applicantphone","Телефон заявителя","tel","+996 000 000 000"]]}];
-function field(f,obj){let [k,l,t,h]=f,v=obj[k]??"", attr='id="f-'+k+'" name="'+k+'" required';let input=t==="select"?'<select '+attr+'><option value="">Выберите вариант</option>'+h.map(o=>'<option '+(v===o?"selected":"")+'>'+esc(o)+'</option>').join("")+'</select>':t==="textarea"?'<textarea '+attr+' placeholder="'+esc(h)+'">'+esc(v)+'</textarea>':'<input '+attr+' type="'+t+'" value="'+esc(v)+'" placeholder="'+esc(h||"")+'" '+(k==="year"?'min="1900" max="2026" step="1"':k==="date"?'max="2026-12-15"':"")+'>';return '<label class="field" for="f-'+k+'">'+l+' *</label>'+input}
-function photosUI(obj){return '<div class="photo-grid">'+(obj.photos||[]).map((p,i)=>'<div><img src="'+esc(p)+'" alt="Учебное фото '+(i+1)+'"><button type="button" aria-label="Удалить фото" onclick="removePhoto('+i+')">×</button></div>').join("")+Array.from({length:3-(obj.photos||[]).length},()=>'<div>'+ico("image")+'</div>').join("")+'</div><button type="button" class="btn outline" onclick="addDemoPhotos()">'+ico("image")+' Добавить учебные фото</button><label class="field" for="upload">Или загрузить тестовые изображения (не реальные люди)</label><input id="upload" type="file" accept="image/*" multiple onchange="uploadPhotos(this.files)"><p class="muted">Портрет и фото в полный рост. Тестовые изображения остаются в браузере.</p>'}
-function form(){if(!draft.police||!draft.rules)return rules();if(step===7)return '<button class="link" onclick="step=6;go(\'form\')">'+ico("arrow")+' Назад</button><h1>Проверьте заявку</h1><p class="sub">После отправки редактировать данные сможет только координатор.</p>'+summary(draft,true)+btn("Отправить на проверку","submitDraft()");const s=steps[step];return '<div class="row between"><button class="link" onclick="backStep()">'+ico("arrow")+' Назад</button><small>Шаг '+(step+1)+' из 7</small></div><div class="progress">'+steps.map((_,i)=>'<i class="'+(i<=step?"on":"")+'"></i>').join("")+'</div><h1>'+s.title+'</h1><p class="sub">'+s.sub+'</p><form id="wizard" onsubmit="nextStep(event)">'+s.fields.map(f=>field(f,draft)).join("")+(step===5?photosUI(draft):"")+(step===6?'<label class="check"><input type="checkbox" name="consent" required '+(draft.consent?"checked":"")+'>Согласен(на) на все виды публикаций ориентировки. Ознакомлен(а) с правилами SOB.KG.</label>':"")+'<div id="formError" class="error"></div><div class="actions"><button class="btn" type="submit">'+(step===6?"Проверить заявку":"Продолжить")+'</button></div></form><button class="link" style="margin-top:18px" onclick="fillDemo()">Заполнить учебным примером</button>'}
-function collect(){const f=$("#wizard");if(f)for(const e of f.elements)if(e.name)draft[e.name]=e.type==="checkbox"?e.checked:e.value}
-function backStep(){collect();if(step===0)go("rules");else{step--;go("form")}}
-function nextStep(e){e.preventDefault();collect();if(step===5&&draft.photos.length<2){$("#formError").textContent="Добавьте не менее двух учебных изображений.";return}step++;go("form")}
-function fillDemo(){const ex={...base,reg:"DEMO-0002",name:"Учебный случай Д",year:"1952",time:"10:30",date:"2026-12-15",gender:"Не указано",verified:false,consent:true};for(const f of steps[step].fields)draft[f[0]]=ex[f[0]]||"Нет сведений";if(step===5)draft.photos=[demoPhoto(0),demoPhoto(0,true)];if(step===6)draft.consent=true;go("form")}
-function photoTarget(){return page==="edit"?getCase():draft}
-function addDemoPhotos(){if(page==="form")collect();else collectEdit();photoTarget().photos=[demoPhoto(0),demoPhoto(0,true)];render()}
-function removePhoto(i){if(page==="form")collect();else collectEdit();photoTarget().photos.splice(i,1);render()}
-async function uploadPhotos(files){if(page==="form")collect();else collectEdit();const target=photoTarget();for(const file of Array.from(files).slice(0,3-target.photos.length)){if(!file.type.startsWith("image/"))continue;try{const img=await createImageBitmap(file),c=document.createElement("canvas"),scale=Math.min(1,600/Math.max(img.width,img.height));c.width=img.width*scale;c.height=img.height*scale;c.getContext("2d").drawImage(img,0,0,c.width,c.height);target.photos.push(c.toDataURL("image/jpeg",.75));img.close()}catch{toast("Не удалось открыть изображение")}}render()}
-function submitDraft(){if(!draft.police||!draft.rules||!draft.consent||draft.photos.length<2||steps.flatMap(s=>s.fields).some(f=>!String(draft[f[0]]||"").trim())){toast("Проверьте обязательные поля");return}const match=cases.find(c=>c.name.trim().toLowerCase()===draft.name.trim().toLowerCase()&&c.year===draft.year);const id="IZ-"+String(Math.max(41,...cases.map(c=>Number(c.id.split("-")[1])))+1).padStart(4,"0");cases.unshift({...draft,id,status:"Новая",mine:true,verified:false,history:match?[match.date+" — "+match.status,...match.history]:[],possible:match?.id||null});save();selected=id;draft={};go("success")}
-function success(){return '<div class="rolebox"><div style="color:var(--green);font-size:52px">✓</div><h1>Заявка отправлена</h1><p>Номер '+esc(selected)+'. Координатор проверит данные и подготовит ориентировку. Это учебная заявка, она не отправляется в SOB.KG.</p></div>'+btn("Посмотреть статус","go(\'detail\')")+ '<div class="spacer"></div>'+btn("На главную","go(\'home\')","outline")}
-function mine(){const a=cases.filter(c=>c.mine);return '<h1>Мои заявки</h1><p class="sub">Следите за результатами проверки.</p>'+(a.length?a.map(caseCard).join(""):'<div class="empty">У вас нет заявок</div>')+btn("Подать заявку","start()")}
-function catalog(){return '<h1>Ориентировки</h1><p class="sub">Только утверждённые демонстрационные объявления.</p>'+cases.filter(c=>c.status==="Опубликована (демо)").map(caseCard).join("")}
-function dashboard(){return '<h1>Добрый день!</h1><p class="sub">Панель координатора</p><div class="two">'+[["Новые заявки","Новая","list"],["На проверке","На проверке","clock"],["Опубликованные","Опубликована (демо)","search"],["Завершены","Поиск завершён","check"]].map(([l,s,i])=>'<button class="stat" style="text-align:left" onclick="filters.status=\''+s+'\';go(\'applications\')">'+ico(i)+'<b>'+cases.filter(c=>c.status===s).length+'</b><small>'+l+'</small></button>').join("")+'</div><div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>'+cases.slice(0,4).map(caseCard).join("")}
-function filterOptions(k,opts){return '<select aria-label="'+k+'" onchange="filters.'+k+'=this.value;refreshList()">'+opts.map(x=>'<option '+(filters[k]===x?"selected":"")+'>'+esc(x)+'</option>').join("")+'</select>'}
-function filtered(){return cases.filter(c=>(filters.q===""||(c.name+" "+c.id+" "+c.reg).toLowerCase().includes(filters.q.toLowerCase()))&&(filters.cat==="Все"||cat(c)===filters.cat)&&(filters.status==="Все"||c.status===filters.status)&&(filters.health==="Все"||c.health===filters.health)&&(!filters.repeat||c.history?.length))}
-function listHTML(){const a=filtered();return '<p class="muted">Найдено: '+a.length+' · Возраст приблизительный*</p>'+(a.length?a.map(caseCard).join(""):'<div class="empty">Ничего не найдено</div>')}
-function refreshList(){$("#results").innerHTML=listHTML()}
-function applications(){return listing("Заявки")}function database(){return listing("База поисковых случаев")}
-function listing(title){return '<h1>'+title+'</h1><p class="sub">Поиск и фильтрация внутренних записей</p><div class="filters"><input aria-label="Поиск" placeholder="Поиск по имени или номеру" value="'+esc(filters.q)+'" oninput="filters.q=this.value;refreshList()"><div class="two"><div><label class="field">Возраст</label>'+filterOptions("cat",["Все",...categories])+'</div><div><label class="field">Статус</label>'+filterOptions("status",["Все",...statuses])+'</div></div><label class="field">Особенности здоровья</label>'+filterOptions("health",["Все",...steps[4].fields[0][3]])+'<label class="check"><input type="checkbox" '+(filters.repeat?"checked":"")+' onchange="filters.repeat=this.checked;refreshList()"> Только повторные случаи</label><button class="btn outline small" onclick="filters={q:\'\',cat:\'Все\',status:\'Все\',health:\'Все\',repeat:false};render()">Сбросить фильтры</button></div><div id="results">'+listHTML()+'</div>'}
-function summary(c,internal){let fields=internal?steps.flatMap(s=>s.fields):steps.slice(1,4).flatMap(s=>s.fields).filter(f=>f[0]!=="gender");return '<div class="card"><div class="summary">'+fields.map(f=>'<div><dt>'+esc(f[1])+'</dt><dd>'+esc(c[f[0]]||"Не указано")+'</dd></div>').join("")+(internal?'<div><dt>Согласие на публикацию</dt><dd>'+(c.consent?"Да":"Нет")+'</dd></div>':"")+'</div><div class="photo-grid">'+(c.photos||[]).map(p=>'<div><img src="'+esc(p)+'" alt="Демо изображение"></div>').join("")+'</div></div>'}
-function detail(){const c=getCase();if(!c)return '<p>Запись не найдена</p>';const admin=role==="admin",own=c.mine;if(!admin&&!own&&c.status!=="Опубликована (демо)")return '<div class="empty">Нет доступа</div>';return '<button class="link" onclick="go(\''+(admin?"applications":own?"mine":"catalog")+'\')">'+ico("arrow")+' Назад</button><div class="row" style="margin:18px 0"><div class="avatar" style="width:90px;height:104px"><img src="'+esc(c.photos?.[0]||demoPhoto())+'" alt="Демо изображение"></div><div><div class="overline">'+esc(c.id)+'</div><h1 style="font-size:23px">'+esc(c.name)+'</h1><p class="muted">'+cat(c)+' · '+age(c)+' лет*</p>'+badge(c.status)+'</div></div>'+(admin?'<div class="notice"><strong>Автоматическая проверка (правила)</strong>'+((c.reg&&c.investigator&&c.investphone)?"Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка.":"Не хватает данных заявления.")+'<br>Категория: '+cat(c)+(c.possible?'<br>Возможное совпадение: '+esc(c.possible):"")+'</div><label class="check"><input type="checkbox" '+(c.verified?"checked":"")+' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">'+statuses.map(s=>'<option '+(s===c.status?"selected":"")+'>'+esc(s)+'</option>').join("")+'</select><div class="actions">'+btn(ico("edit")+" Редактировать","go(\'edit\')","outline")+btn("Ориентировка","go(\'poster\')")+'</div><h2>История случаев</h2><div class="card">'+(c.history?.length?c.history.map(h=>'<p>'+esc(h)+'</p>').join(""):"Повторных случаев не найдено")+'</div><h2>Данные анкеты</h2>'+summary(c,true):own?timeline(c)+'<h2>Ваши данные</h2>'+summary(c,true)+btn("Запросить уточнение","go(\'clarify\')","outline"):'<h2>Обстоятельства</h2><div class="card"><p>'+esc(c.date)+' · '+esc(c.time)+'</p><p>'+esc(c.place)+'</p><p>'+esc(c.clothes)+'</p><p>'+esc(c.marks)+'</p></div><p class="muted">Учебное объявление. Не распространяйте как реальный розыск.</p>')}
-function timeline(c){let order=["Новая","На проверке","Опубликована (демо)","Поиск завершён"],idx=order.indexOf(c.status);return '<div class="card"><h2 style="margin-top:0">Статус обращения</h2><div class="timeline">'+["Заявка получена","Проверка координатором","Ориентировка утверждена","Поиск завершён"].map((s,i)=>'<div class="'+(i<idx?"done":i===idx?"current":"")+'">'+s+'</div>').join("")+'</div>'+(idx<0?badge(c.status):"")+'</div>'}
-function verifyCase(value){const c=getCase();c.verified=value;if(!value&&c.status==="Опубликована (демо)")c.status="На проверке";save();render()}
-function changeStatus(s){const c=getCase();if(s==="Опубликована (демо)"){toast("Утвердите ориентировку из предпросмотра.");render();return}c.status=s;save();render();toast("Статус обновлён")}
-function clarify(){return '<h1>Запрос уточнения</h1><p class="sub">Изменения будет проверять координатор.</p><form onsubmit="requestClarify(event)"><label class="field">Что необходимо исправить?</label><textarea id="clarification" required></textarea><div class="actions"><button class="btn">Отправить запрос</button></div></form>'}
-function requestClarify(e){e.preventDefault();const c=getCase();c.clarification=$("#clarification").value;c.status="Требуется уточнение";save();go("detail");toast("Запрос сохранён")}
-function edit(){if(role!=="admin")return "";const c=getCase();return '<button class="link" onclick="go(\'detail\')">'+ico("arrow")+' Назад</button><h1>Редактирование</h1><p class="sub">'+esc(c.id)+'</p><form id="editForm" onsubmit="saveEdit(event)">'+(c.clarification?'<div class="notice">Запрос заявителя: '+esc(c.clarification)+'</div>':"")+steps.map(s=>'<h2>'+esc(s.title)+'</h2>'+s.fields.map(f=>field(f,c)).join("")).join("")+photosUI(c)+'<label class="check"><input type="checkbox" name="consent" '+(c.consent?"checked":"")+' required>Согласие получено</label><div class="actions"><button class="btn">Сохранить</button></div></form>'}
-function collectEdit(){const c=getCase(),f=$("#editForm");if(f)for(const e of f.elements)if(e.name)c[e.name]=e.type==="checkbox"?e.checked:e.value}
-function saveEdit(e){e.preventDefault();collectEdit();const c=getCase();if(c.photos.length<2){toast("Требуется минимум два учебных фото.");return}c.verified=false;if(c.status==="Опубликована (демо)")c.status="На проверке";save();go("detail");toast("Изменения сохранены. Проверьте данные повторно.")}
-function poster(){if(role!=="admin")return "";const c=getCase();return '<button class="link" onclick="go(\'detail\')">'+ico("arrow")+' Назад</button><h1>Ориентировка</h1><p class="sub">Черновик · Шаблон для согласования</p><canvas class="poster" id="poster" width="900" height="1125" aria-label="Учебная ориентировка"></canvas><p class="muted">Водяной знак встроен в изображение. Контакты, диагнозы и сведения следователя не экспортируются.</p><div class="stack">'+btn(ico("download")+" Скачать PNG","downloadPoster()","outline")+btn("Утвердить в демо","approvePoster()")+'</div>'}
-async function drawPoster(){const c=getCase(),p=$("#poster");if(!p||!c)return;let ctx=p.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,900,1125);ctx.fillStyle="#a9302d";ctx.fillRect(0,0,900,140);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 64px Arial";ctx.fillText("ВНИМАНИЕ! РОЗЫСК",450,87);ctx.font="bold 24px Arial";ctx.fillText("УЧЕБНАЯ ОРИЕНТИРОВКА · НЕ РАСПРОСТРАНЯТЬ",450,121);
-let img=new Image();img.src=c.photos?.[0]||demoPhoto();try{await img.decode();const scale=Math.min(340/img.width,465/img.height);ctx.drawImage(img,30+(340-img.width*scale)/2,165,img.width*scale,img.height*scale)}catch{}
-ctx.textAlign="left";ctx.fillStyle="#263440";let y=190;function wrap(text,x,w,size,bold=false,max=5){ctx.font=(bold?"bold ":"")+size+"px Arial";const words=String(text).split(/\s+/);let line="",lines=[];for(const word of words){if(ctx.measureText(line+" "+word).width>w&&line){lines.push(line);line=word}else line+=(line?" ":"")+word}if(line)lines.push(line);if(lines.length>max){lines=lines.slice(0,max);lines[max-1]=lines[max-1].slice(0,-2)+"…"}for(const l of lines){ctx.fillText(l,x,y);y+=size*1.25}}
-wrap(c.name,395,470,42,true,3);wrap(c.year+" г. р.",395,470,34,true,1);y+=15;wrap(c.date+" · "+c.time,395,470,28,false,2);wrap(c.place,395,470,27,false,4);y+=18;wrap("Приметы: "+c.height+" см; "+c.build+". "+c.marks,395,470,26,false,5);y=Math.max(670,y+30);wrap("Одежда: "+c.clothes,35,830,30,true,5);y+=18;wrap("Куда направлялся(ась): "+c.destination,35,830,28,false,3);ctx.save();ctx.translate(450,520);ctx.rotate(-Math.PI/7);ctx.textAlign="center";ctx.font="bold 115px Arial";ctx.fillStyle="rgba(38,52,64,.23)";ctx.fillText("SOB.KG · ДЕМО",0,0);ctx.restore();ctx.fillStyle="#a9302d";ctx.fillRect(0,990,900,135);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 35px Arial";ctx.fillText("НЕ ЯВЛЯЕТСЯ РЕАЛЬНЫМ РОЗЫСКОМ",450,1050);ctx.font="25px Arial";ctx.fillText("IZDE · HACK BISHKEK",450,1090)}
-async function downloadPoster(){await drawPoster();const a=document.createElement("a");a.download=selected+"-DEMO.png";a.href=$("#poster").toDataURL("image/png");a.click();toast("Учебная ориентировка сохранена")}
-function approvePoster(){const c=getCase();if(!c.verified||!c.consent||!c.reg||!c.investigator||!c.investphone||c.photos.length<2){toast("Сначала проверьте заявление, согласие и фотографии.");return}c.status="Опубликована (демо)";save();go("detail");toast("Утверждено только в учебном прототипе")}
-render();
+// IZDE — интерфейс. Данные, вход и фото хранятся в Supabase (см. supabase/ и README.md).
+
+// ---------------------------------------------------------------------------
+// Утилиты
+// ---------------------------------------------------------------------------
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icons = { home: '<path d="m3 10 9-7 9 7v10H4V10"/><path d="M9 20v-7h6v7"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>', list: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/>', user: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>', arrow: '<path d="m15 18-6-6 6-6"/>', next: '<path d="m9 18 6-6-6-6"/>', shield: '<path d="M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 4 4L19 6"/>', grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>', db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>', image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>', phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2"/>', edit: '<path d="m15 4 5 5-11 11H4v-5zM12 7l5 5"/>', download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>', logout: '<path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4"/>' };
+const ico = n => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + (icons[n] || icons.info) + "</svg>";
+const btn = (t, action, cls = "", attrs = "") => '<button class="btn ' + cls + '" onclick="' + action + '" ' + attrs + ">" + t + "</button>";
+const quote = v => "'" + String(v).replace(/[^a-zA-Z0-9-]/g, "") + "'"; // для id в onclick
+
+function todayISO() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+const thisYear = () => new Date().getFullYear();
+function yearsWord(n) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return "год";
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return "года";
+  return "лет";
+}
+const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+function fmtDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = String(iso).slice(0, 10).split("-");
+  return Number(d) + " " + MONTHS[Number(m) - 1] + " " + y;
+}
+const fmtTime = t => (t ? String(t).slice(0, 5) : "");
+const fmtDateTime = ts => { const d = new Date(ts); return fmtDate(todayISOFrom(d)) + ", " + d.toTimeString().slice(0, 5); };
+function todayISOFrom(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+
+const age = c => Math.max(0, Number(String(c.missing_date || todayISO()).slice(0, 4)) - Number(c.birth_year));
+const cat = c => { const a = age(c); return a <= 12 ? "Дети" : a <= 17 ? "Подростки" : a <= 59 ? "Взрослые" : "Пожилые"; };
+const ageText = c => age(c) + " " + yearsWord(age(c));
+
+function toast(s) {
+  const a = $("#toast");
+  a.textContent = s;
+  a.className = "toast";
+  clearTimeout(window.tt);
+  window.tt = setTimeout(() => (a.className = ""), 4000);
+}
+
+// Понятные сообщения вместо технических ошибок Supabase.
+function errText(e) {
+  const m = String(e?.message || e || "");
+  const known = [
+    [/Invalid login credentials/i, "Неверный e-mail или пароль."],
+    [/User already registered/i, "Этот e-mail уже зарегистрирован. Войдите."],
+    [/Email not confirmed/i, "Подтвердите e-mail по ссылке из письма."],
+    [/Password should be at least/i, "Пароль должен быть не короче 6 символов."],
+    [/rate limit|too many/i, "Слишком много попыток. Подождите немного."],
+    [/Failed to fetch|NetworkError|Load failed/i, "Нет связи с сервером. Проверьте интернет."],
+    [/JWT expired|invalid JWT/i, "Сессия истекла. Войдите снова."],
+    [/row-level security|permission denied/i, "Недостаточно прав для этого действия."],
+  ];
+  for (const [re, text] of known) if (re.test(m)) return text;
+  return m || "Что-то пошло не так.";
+}
+
+// ---------------------------------------------------------------------------
+// Supabase
+// ---------------------------------------------------------------------------
+
+const cfg = window.IZDE_CONFIG || {};
+const sb = cfg.supabaseUrl && cfg.supabaseKey && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
+const DEMO = cfg.demoMode !== false;
+const HOTLINE = cfg.hotline || "102";
+
+// ---------------------------------------------------------------------------
+// Справочники
+// ---------------------------------------------------------------------------
+
+const districts = ["Ленинский", "Октябрьский", "Первомайский", "Свердловский", "Другой / неизвестно"];
+const categories = ["Дети", "Подростки", "Взрослые", "Пожилые"];
+const STATUS = { new: "Новая", in_review: "На проверке", needs_info: "Требуется уточнение", published: "Опубликована", closed: "Поиск завершён", rejected: "Отклонена" };
+const healthOptions = ["Нет", "Неизвестно", "Деменция / нарушения памяти", "Особенности развития", "Психическое заболевание", "Другое"];
+
+const steps = [
+  { title: "Заявление в милиции", sub: "Данные из зарегистрированного заявления.", fields: [["erpp_number", "Регистрационный номер ЕРПП", "text", "Номер из талона-уведомления"], ["investigator_name", "Ф.И.О. следователя", "text", "Фамилия Имя Отчество"], ["investigator_phone", "Телефон следователя", "tel", "+996 555 000 000"], ["investigator_district", "Район следователя", "select", districts]] },
+  { title: "Данные пропавшего", sub: "Введите информацию о человеке.", fields: [["full_name", "Ф.И.О. пропавшего", "text", "Фамилия Имя Отчество"], ["birth_year", "Год рождения", "number", "1980"], ["gender", "Пол", "select", ["Женский", "Мужской", "Не указано"]]] },
+  { title: "Обстоятельства исчезновения", sub: "Когда и где человека видели в последний раз?", fields: [["missing_date", "Дата исчезновения", "date"], ["missing_time", "Время исчезновения", "time"], ["place", "Место исчезновения", "text", "Город, улица, ориентир"], ["destination", "Куда направлялся человек?", "textarea", "Если неизвестно, укажите это"]] },
+  { title: "Внешность и одежда", sub: "Укажите известные приметы.", fields: [["height", "Рост (см)", "text", "165 или неизвестно"], ["weight", "Вес (кг)", "text", "65 или неизвестно"], ["build", "Телосложение", "select", ["Худощавое", "Среднее", "Плотное", "Неизвестно"]], ["marks", "Особые приметы", "textarea", "Шрамы, татуировки или нет сведений"], ["clothes", "Во что был одет(а)", "textarea", "Одежда, обувь, аксессуары"]] },
+  { title: "Особенности здоровья", sub: "Видят только вы и координатор. В ориентировку не попадает.", fields: [["health", "Особенности здоровья", "select", healthOptions], ["health_note", "Уточнение", "textarea", "Нет / неизвестно / описание"], ["legal_capacity", "Признан(а) недееспособным(ой)", "select", ["Да", "Нет", "Неизвестно"]], ["disability_group", "Группа инвалидности", "select", ["Нет", "I", "II", "III", "Неизвестно"]]] },
+  { title: "Фото и контакты", sub: "Добавьте 2–3 фотографии: портрет и в полный рост.", fields: [["missing_phones", "Номера телефонов пропавшего", "text", "Нет сведений"], ["social_links", "Ссылки на соцсети", "textarea", "Нет сведений"]] },
+  { title: "Заявитель и согласие", sub: "Проверьте контактную информацию.", fields: [["applicant_name", "Ф.И.О. заявителя", "text", "Фамилия Имя Отчество"], ["applicant_phone", "Телефон заявителя", "tel", "+996 555 000 000"]] },
+];
+const allFields = steps.flatMap(s => s.fields);
+const publicFields = ["missing_date", "missing_time", "place", "destination", "height", "weight", "build", "marks", "clothes"];
+
+// ---------------------------------------------------------------------------
+// Состояние
+// ---------------------------------------------------------------------------
+
+let session = null, profile = null;
+let page = "home", param = null, routeToken = 0;
+let published = [], cases = [], current = null, currentKind = null, currentEvents = [], currentRequests = [], currentMatch = null;
+let step = 0, draft = null, editCopy = null, authMode = "signin", afterLogin = null, busy = false;
+let filters = { q: "", cat: "Все", status: "Все", health: "Все", repeat: false };
+let catalogQuery = "";
+
+const isCoord = () => profile?.role === "coordinator";
+const uid = () => session?.user?.id || null;
+
+function saveDraft() {
+  try { draft ? sessionStorage.setItem("izde-draft", JSON.stringify({ draft, step })) : sessionStorage.removeItem("izde-draft"); } catch { /* приватный режим */ }
+}
+function restoreDraft() {
+  try { const d = JSON.parse(sessionStorage.getItem("izde-draft")); if (d?.draft) { draft = d.draft; step = d.step || 0; } } catch { /* нет черновика */ }
+}
+
+// ---------------------------------------------------------------------------
+// Фото
+// ---------------------------------------------------------------------------
+
+const photoCache = new Map(); // путь в Storage → { url, exp }
+
+// Учебные иллюстрации вместо фото (пути 'demo/a-portrait.svg' и т.п.).
+const demoPhoto = (variant = 0, full = false) => { const colors = ["#d5c7ae", "#c2d4d1", "#d9b7a7"]; return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 280"><rect width="220" height="280" fill="' + colors[variant % 3] + '"/><circle cx="110" cy="' + (full ? 70 : 91) + '" r="' + (full ? 29 : 46) + '" fill="#edc3a0"/><path d="M64 89Q60 29 110 35Q161 30 157 92Q136 55 110 60Q88 75 64 89" fill="#5e5147"/><path d="M' + (full ? "83 115 Q110 102 137 115 L150 199 L134 199 L132 265 H112 L110 202 L105 265 H87 L83 199 H70 Z" : "22 280V230Q24 154 110 154Q196 154 198 230V280Z") + '" fill="' + ["#485861", "#758b7a", "#b76d48"][variant % 3] + '"/><circle cx="94" cy="91" r="3" fill="#263440"/><circle cx="126" cy="91" r="3" fill="#263440"/><path d="M100 112q10 6 20 0" stroke="#935b4b" stroke-width="2" fill="none"/><text x="110" y="272" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#fff">ДЕМО</text></svg>'); };
+
+function photoSrc(path) {
+  if (!path) return demoPhoto(0);
+  if (path.startsWith("demo/")) return demoPhoto(Math.max(0, "abc".indexOf(path[5])), path.includes("full"));
+  return photoCache.get(path)?.url || "";
+}
+
+async function resolvePhotos(paths) {
+  const now = Date.now();
+  const need = [...new Set(paths.filter(p => p && !p.startsWith("demo/") && !(photoCache.get(p)?.exp > now)))];
+  if (!need.length) return;
+  const { data } = await sb.storage.from("case-photos").createSignedUrls(need, 3600);
+  for (const d of data || []) if (d.signedUrl) photoCache.set(d.path, { url: d.signedUrl, exp: now + 50 * 60 * 1000 });
+}
+
+// Сжимаем до 1200 px по длинной стороне и сохраняем как JPEG.
+async function toJpeg(source) {
+  const img = source instanceof Blob ? await createImageBitmap(source) : source;
+  const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale);
+  c.height = Math.round(img.height * scale);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  img.close?.();
+  return new Promise((ok, fail) => c.toBlob(b => (b ? ok(b) : fail(new Error("Не удалось обработать изображение"))), "image/jpeg", 0.82));
+}
+
+async function uploadBlob(blob) {
+  const path = uid() + "/" + crypto.randomUUID() + ".jpg";
+  const { error } = await sb.storage.from("case-photos").upload(path, blob, { contentType: "image/jpeg" });
+  if (error) throw error;
+  photoCache.set(path, { url: URL.createObjectURL(blob), exp: Infinity });
+  return path;
+}
+
+function photoTarget() { return page === "edit" ? editCopy : draft; }
+
+async function uploadPhotos(files) {
+  if (page === "form") collect(); else collectEdit();
+  const target = photoTarget();
+  setBusy(true, "Загружаем фото…");
+  try {
+    for (const file of Array.from(files).slice(0, 3 - target.photo_paths.length)) {
+      if (!file.type.startsWith("image/")) continue;
+      target.photo_paths.push(await uploadBlob(await toJpeg(file)));
+    }
+  } catch (e) { toast(errText(e)); }
+  setBusy(false);
+  saveDraft();
+  render();
+}
+
+async function addDemoPhotos() {
+  if (page === "form") collect(); else collectEdit();
+  const target = photoTarget();
+  setBusy(true, "Загружаем учебные фото…");
+  try {
+    for (const full of [false, true]) {
+      if (target.photo_paths.length >= 3) break;
+      const img = new Image();
+      img.src = demoPhoto(0, full);
+      await img.decode();
+      target.photo_paths.push(await uploadBlob(await toJpeg(img)));
+    }
+  } catch (e) { toast(errText(e)); }
+  setBusy(false);
+  saveDraft();
+  render();
+}
+
+async function removePhoto(i) {
+  if (page === "form") collect(); else collectEdit();
+  const target = photoTarget();
+  const [path] = target.photo_paths.splice(i, 1);
+  // Файл черновика удаляем сразу; в редактировании — нет: он ещё в сохранённой заявке.
+  if (page === "form" && path && !path.startsWith("demo/")) sb.storage.from("case-photos").remove([path]);
+  saveDraft();
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// Загрузка данных
+// ---------------------------------------------------------------------------
+
+const asPublished = r => ({ ...r, id: r.case_id, status: "published" });
+
+async function q(promise) {
+  const { data, error } = await promise;
+  if (error) throw error;
+  return data;
+}
+
+async function load(p) {
+  if (p === "home" || p === "catalog") {
+    published = (await q(sb.from("published_cases").select("*").order("published_at", { ascending: false }))).map(asPublished);
+    await resolvePhotos(published.map(c => c.photo_paths[0]));
+  }
+  if (p === "mine") {
+    cases = await q(sb.from("cases").select("*").eq("applicant_id", uid()).order("created_at", { ascending: false }));
+    await resolvePhotos(cases.map(c => c.photo_paths[0]));
+  }
+  if (p === "dashboard" || p === "applications" || p === "database") {
+    cases = await q(sb.from("cases").select("*").order("created_at", { ascending: false }));
+    await resolvePhotos(cases.map(c => c.photo_paths[0]));
+  }
+  if (p === "case" || p === "edit" || p === "poster" || p === "success") await loadCase(param);
+  if (p === "edit" && current) editCopy = structuredClone(current);
+}
+
+async function loadCase(id) {
+  current = null; currentKind = null; currentEvents = []; currentRequests = []; currentMatch = null;
+  if (!id) return;
+  if (session) {
+    current = await q(sb.from("cases").select("*").eq("id", id).maybeSingle());
+    if (current) currentKind = isCoord() ? "coordinator" : "own";
+  }
+  if (!current) {
+    const row = await q(sb.from("published_cases").select("*").eq("case_id", id).maybeSingle());
+    if (row) { current = asPublished(row); currentKind = "public"; }
+  }
+  if (!current) return;
+  await resolvePhotos(current.photo_paths);
+  if (currentKind !== "public") {
+    currentEvents = await q(sb.from("case_events").select("*").eq("case_id", id).order("created_at"));
+    currentRequests = await q(sb.from("clarification_requests").select("*").eq("case_id", id).order("created_at", { ascending: false }));
+  }
+  if (currentKind === "coordinator" && current.possible_match) {
+    currentMatch = await q(sb.from("cases").select("id,code,status,created_at,missing_date").eq("id", current.possible_match).maybeSingle());
+  }
+}
+
+async function loadProfile() {
+  profile = null;
+  if (!session) return;
+  profile = await q(sb.from("profiles").select("id,role,full_name,phone").eq("id", uid()).maybeSingle());
+}
+
+// ---------------------------------------------------------------------------
+// Навигация: адрес в строке браузера (#/catalog, #/case/<id>) — работают «Назад» и обновление
+// ---------------------------------------------------------------------------
+
+const LOGIN_PAGES = ["mine", "form", "success", "edit", "poster", "dashboard", "applications", "database"];
+const COORD_PAGES = ["edit", "poster", "dashboard", "applications", "database"];
+
+function go(p, id) {
+  const hash = "#/" + p + (id ? "/" + encodeURIComponent(id) : "");
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
+async function route() {
+  const token = ++routeToken;
+  const [, p, id] = location.hash.split("/");
+  page = p || (isCoord() ? "dashboard" : "home");
+  param = id ? decodeURIComponent(id) : null;
+  if (!sb) { page = "setup"; render(); return; }
+  if (LOGIN_PAGES.includes(page) && !session) { afterLogin = location.hash; page = "login"; }
+  else if (COORD_PAGES.includes(page) && !isCoord()) page = "home";
+  if (page === "form" && !draft) page = "rules";
+  if (page === "rules" && !draft) start(false);
+  renderLoading();
+  try { await load(page); } catch (e) { if (token === routeToken) toast(errText(e)); }
+  if (token !== routeToken) return; // пользователь уже ушёл на другую страницу
+  render();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+// ---------------------------------------------------------------------------
+// Отрисовка
+// ---------------------------------------------------------------------------
+
+function header() {
+  return '<header><div class="brand">izde<span>.</span><small>' + (isCoord() ? "КООРДИНАТОР" : "ПОИСК И ПОМОЩЬ") + '</small></div><button class="iconbtn" aria-label="Профиль" onclick="go(\'profile\')">' + ico("user") + "</button></header>" + (DEMO ? '<div class="demo">' + ico("info") + " Учебный прототип · Только вымышленные данные</div>" : "");
+}
+function nav() {
+  const items = isCoord()
+    ? [["dashboard", "grid", "Обзор"], ["applications", "list", "Заявки"], ["database", "db", "База"], ["profile", "user", "Профиль"]]
+    : [["home", "home", "Главная"], ["catalog", "search", "Поиск"], ["mine", "list", "Заявки"], ["profile", "user", "Профиль"]];
+  return '<nav class="nav">' + items.map(([p, i, l]) => '<button class="' + (page === p ? "active" : "") + '" onclick="go(\'' + p + "')\">" + ico(i) + l + "</button>").join("") + "</nav>";
+}
+const pages = () => ({ home, profile: profilePage, login, rules, form, mine, catalog, dashboard, applications, database, case: detail, edit, poster, success, setup });
+function render() {
+  const content = (pages()[page] || home)();
+  $("#app").innerHTML = header() + '<main class="screen">' + content + "</main>" + nav();
+  if (page === "poster") drawPoster();
+}
+function renderLoading() {
+  $("#app").innerHTML = header() + '<main class="screen"><div class="empty loading">Загрузка…</div></main>' + nav();
+}
+function setBusy(on, text) {
+  busy = on;
+  let el = $("#busy");
+  if (on) {
+    if (!el) { el = document.createElement("div"); el.id = "busy"; el.className = "busy"; document.body.appendChild(el); }
+    el.textContent = text || "Сохраняем…";
+  } else el?.remove();
+}
+
+function badge(s) {
+  const cls = s === "published" || s === "closed" ? "green" : s === "needs_info" || s === "rejected" ? "red" : s === "new" ? "" : "gray";
+  return '<span class="badge ' + cls + '">' + esc(STATUS[s] || s) + "</span>";
+}
+function caseCard(c) {
+  const src = photoSrc(c.photo_paths?.[0]);
+  return '<button class="case" onclick="go(\'case\',' + quote(c.id) + ')"><div class="avatar">' + (src ? '<img alt="" src="' + esc(src) + '">' : ico("user")) + '</div><div class="copy"><h3>' + esc(c.full_name) + "</h3><small>" + esc(c.code) + " · " + cat(c) + " · " + ageText(c) + "</small>" + badge(c.status) + "</div>" + ico("next") + "</button>";
+}
+
+function setup() {
+  return '<div class="notice warning"><strong>Приложение не настроено</strong>Укажите адрес проекта Supabase и публичный ключ в файле config.js.</div>';
+}
+
+function home() {
+  return '<div class="hero"><div class="overline" style="color:#f2b78b">Бишкек · Помощь близким</div><h1 style="margin-top:10px">Вместе найдём близких</h1><p>Подайте заявку и помогите координаторам быстрее подготовить ориентировку.</p>' + btn(ico("plus") + " Подать заявку", "start()") + '</div><div class="two"><button class="quick" onclick="go(\'catalog\')">' + ico("search") + '<b>Ориентировки</b><small>Активные поиски</small></button><button class="quick" onclick="go(\'mine\')">' + ico("list") + '<b>Мои заявки</b><small>Проверка статуса</small></button></div><div class="section-title"><h2>Активные поиски</h2><button onclick="go(\'catalog\')">Все</button></div>' + (published.length ? published.slice(0, 5).map(caseCard).join("") : '<div class="empty">Сейчас нет опубликованных ориентировок</div>') + '<div class="notice"><strong>' + ico("shield") + " Сначала — заявление в милицию</strong>Без зарегистрированного заявления SOB.KG не принимает обращение на розыск. Экстренный номер милиции — " + esc(HOTLINE) + ".</div>";
+}
+
+// --- Вход и профиль ---------------------------------------------------------
+
+function login() {
+  const signup = authMode === "signup";
+  return '<div class="rolebox"><div class="brand">izde<span>.</span></div><h1>' + (signup ? "Регистрация" : "Вход") + '</h1><p class="muted">' + (afterLogin ? "Чтобы подать заявку и следить за её статусом, войдите в аккаунт." : "Войдите, чтобы подавать заявки и следить за их статусом.") + '</p></div><form id="authForm" onsubmit="doAuth(event)"><label class="field" for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required><label class="field" for="password">Пароль</label><input id="password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required>' + (signup ? '<p class="muted">Не меньше 6 символов.</p>' : "") + '<div id="formError" class="error"></div><div class="actions"><button class="btn" type="submit">' + (signup ? "Зарегистрироваться" : "Войти") + '</button></div></form><button class="link" style="margin-top:18px" onclick="authMode=\'' + (signup ? "signin" : "signup") + '\';render()">' + (signup ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться") + "</button>";
+}
+
+async function doAuth(e) {
+  e.preventDefault();
+  if (busy) return;
+  const email = $("#email").value.trim(), password = $("#password").value;
+  setBusy(true, authMode === "signup" ? "Регистрируем…" : "Входим…");
+  try {
+    const res = authMode === "signup" ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+    if (res.error) throw res.error;
+    if (!res.data.session) {
+      setBusy(false);
+      $("#formError").textContent = "";
+      $("#app main").innerHTML = '<div class="rolebox"><h1>Проверьте почту</h1><p>Мы отправили письмо на ' + esc(email) + ". Откройте ссылку из письма, затем войдите.</p></div>" + btn("Войти", "authMode='signin';render()");
+      return;
+    }
+    session = res.data.session;
+    await loadProfile();
+    setBusy(false);
+    const target = afterLogin || (isCoord() ? "#/dashboard" : "#/home");
+    afterLogin = null;
+    if (location.hash === target) route(); else location.hash = target;
+  } catch (err) {
+    setBusy(false);
+    $("#formError").textContent = errText(err);
+  }
+}
+
+async function logout() {
+  setBusy(true, "Выходим…");
+  await sb.auth.signOut().catch(() => {});
+  setBusy(false);
+  session = null; profile = null; cases = []; draft = null; saveDraft();
+  go("home");
+}
+
+function profilePage() {
+  if (!session) return login();
+  return '<div class="rolebox"><div class="brand">izde<span>.</span></div><h1>Профиль</h1><p class="muted">' + esc(session.user.email) + "</p>" + (isCoord() ? '<span class="badge green">Координатор</span>' : '<span class="badge gray">Заявитель</span>') + '</div><form onsubmit="saveProfile(event)"><label class="field" for="p-name">Ваше имя</label><input id="p-name" value="' + esc(profile?.full_name) + '" placeholder="Фамилия Имя"><label class="field" for="p-phone">Телефон</label><input id="p-phone" type="tel" value="' + esc(profile?.phone) + '" placeholder="+996 555 000 000"><div class="actions"><button class="btn outline">Сохранить</button></div></form><hr class="divider">' + btn(ico("logout") + " Выйти", "logout()", "outline") + (DEMO ? '<p class="muted" style="margin-top:18px">Это учебный прототип. Не вводите настоящие сведения о людях, номера телефонов или фотографии.</p>' : "");
+}
+
+async function saveProfile(e) {
+  e.preventDefault();
+  try {
+    await q(sb.from("profiles").update({ full_name: $("#p-name").value.trim() || null, phone: $("#p-phone").value.trim() || null }).eq("id", uid()));
+    await loadProfile();
+    toast("Профиль сохранён");
+  } catch (err) { toast(errText(err)); }
+}
+
+// --- Подача заявки ------------------------------------------------------------
+
+function start(navigate = true) {
+  draft = { photo_paths: [], police_report_confirmed: false, rules_accepted: false, consent_publication: false };
+  step = 0;
+  saveDraft();
+  if (navigate) go("rules");
+}
+
+function rules() {
+  return '<button class="link" onclick="go(\'home\')">' + ico("arrow") + ' Назад</button><h1 style="margin-top:17px">Перед подачей заявки</h1><div class="notice warning"><strong>' + ico("shield") + " Обязательное условие</strong>Заявление о розыске должно быть зарегистрировано в милиции. Без номера ЕРПП и данных следователя обращение не принимается.</div><h2>Подготовьте</h2><div class=\"card stack\"><div class=\"row\">" + ico("check") + ' Номер регистрации ЕРПП</div><div class="row">' + ico("check") + ' Ф.И.О. и телефон следователя</div><div class="row">' + ico("check") + ' 2–3 фотографии</div></div><h2>Правила SOB.KG</h2><div class="card"><p>Право на публикацию ориентировки остаётся за организацией.</p><p>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</p><p>При нарушении условий ориентировка может быть удалена, поиск остановлен. Организация указывает, что после завершения поиска ориентировки не удаляются.</p></div><label class="check"><input type="checkbox" ' + (draft.police_report_confirmed ? "checked" : "") + ' onchange="draft.police_report_confirmed=this.checked;updateRule()">Заявление зарегистрировано в милиции</label><label class="check"><input type="checkbox" ' + (draft.rules_accepted ? "checked" : "") + ' onchange="draft.rules_accepted=this.checked;updateRule()">Я ознакомился(ась) с правилами</label><button id="ruleNext" class="btn" ' + (draft.police_report_confirmed && draft.rules_accepted ? "" : "disabled") + " onclick=\"step=0;saveDraft();go('form')\">Продолжить</button>";
+}
+function updateRule() { $("#ruleNext").disabled = !(draft.police_report_confirmed && draft.rules_accepted); saveDraft(); }
+
+function field(f, obj) {
+  const [k, l, t, h] = f;
+  let v = obj[k] ?? "";
+  if (t === "time") v = fmtTime(v);
+  const attr = 'id="f-' + k + '" name="' + k + '" required';
+  const extra = k === "birth_year" ? 'min="1900" max="' + thisYear() + '" step="1"' : t === "date" ? 'max="' + todayISO() + '"' : t === "tel" ? 'pattern="[0-9+\\(\\) \\-]{7,20}" title="Номер телефона, например +996 555 000 000"' : "";
+  const input = t === "select"
+    ? "<select " + attr + '><option value="">Выберите вариант</option>' + h.map(o => "<option " + (v === o ? "selected" : "") + ">" + esc(o) + "</option>").join("") + "</select>"
+    : t === "textarea"
+      ? "<textarea " + attr + ' placeholder="' + esc(h) + '">' + esc(v) + "</textarea>"
+      : "<input " + attr + ' type="' + t + '" value="' + esc(v) + '" placeholder="' + esc(h || "") + '" ' + extra + ">";
+  return '<label class="field" for="f-' + k + '">' + l + " *</label>" + input;
+}
+
+function photosUI(obj) {
+  const paths = obj.photo_paths || [];
+  return '<div class="photo-grid">' + paths.map((p, i) => '<div><img src="' + esc(photoSrc(p)) + '" alt="Фото ' + (i + 1) + '"><button type="button" aria-label="Удалить фото" onclick="removePhoto(' + i + ')">×</button></div>').join("") + Array.from({ length: Math.max(0, 3 - paths.length) }, () => "<div>" + ico("image") + "</div>").join("") + "</div>" + (paths.length < 3 ? (DEMO ? '<button type="button" class="btn outline" onclick="addDemoPhotos()">' + ico("image") + " Добавить учебные фото</button>" : "") + '<label class="field" for="upload">' + (DEMO ? "Или загрузить тестовые изображения (не реальные люди)" : "Загрузить фотографии") + '</label><input id="upload" type="file" accept="image/*" multiple onchange="uploadPhotos(this.files)">' : "") + '<p class="muted">Портрет и фото в полный рост. Фото видят только вы и координатор, пока ориентировка не опубликована.</p>';
+}
+
+function form() {
+  if (step === 7) return '<button class="link" onclick="step=6;go(\'form\')">' + ico("arrow") + ' Назад</button><h1>Проверьте заявку</h1><p class="sub">После отправки изменить данные сможет только координатор. Если нужно что-то исправить, вы сможете отправить запрос.</p>' + summary(draft, true) + btn("Отправить на проверку", "submitDraft()");
+  const s = steps[step];
+  return '<div class="row between"><button class="link" onclick="backStep()">' + ico("arrow") + " Назад</button><small>Шаг " + (step + 1) + " из 7</small></div><div class=\"progress\">" + steps.map((_, i) => '<i class="' + (i <= step ? "on" : "") + '"></i>').join("") + "</div><h1>" + s.title + '</h1><p class="sub">' + s.sub + '</p><form id="wizard" onsubmit="nextStep(event)">' + s.fields.map(f => field(f, draft)).join("") + (step === 5 ? photosUI(draft) : "") + (step === 6 ? '<label class="check"><input type="checkbox" name="consent_publication" required ' + (draft.consent_publication ? "checked" : "") + ">Согласен(на) на все виды публикаций ориентировки. Ознакомлен(а) с правилами SOB.KG.</label>" : "") + '<div id="formError" class="error"></div><div class="actions"><button class="btn" type="submit">' + (step === 6 ? "Проверить заявку" : "Продолжить") + "</button></div></form>" + (DEMO ? '<button class="link" style="margin-top:18px" onclick="fillDemo()">Заполнить учебным примером</button>' : "");
+}
+function collect() {
+  const f = $("#wizard");
+  if (f) for (const e of f.elements) if (e.name) draft[e.name] = e.type === "checkbox" ? e.checked : e.value;
+  saveDraft();
+}
+function backStep() { collect(); if (step === 0) go("rules"); else { step--; saveDraft(); go("form"); } }
+function nextStep(e) {
+  e.preventDefault();
+  collect();
+  if (step === 5 && draft.photo_paths.length < 2) { $("#formError").textContent = "Добавьте не менее двух фотографий."; return; }
+  if (step === 2 && Number(String(draft.missing_date).slice(0, 4)) < Number(draft.birth_year)) { $("#formError").textContent = "Дата исчезновения раньше года рождения."; return; }
+  step++;
+  saveDraft();
+  go("form");
+}
+async function fillDemo() {
+  const ex = { erpp_number: "DEMO-0002", investigator_name: "Учебный следователь", investigator_phone: "+996 000 000 000", investigator_district: "Ленинский", full_name: "Учебный случай Д", birth_year: "1952", gender: "Не указано", missing_date: todayISO(), missing_time: "10:30", place: "Учебный адрес, Бишкек", destination: "Неизвестно", height: "165", weight: "65", build: "Среднее", marks: "Нет сведений", clothes: "Куртка, тёмные брюки, обувь", health: "Нет", health_note: "Нет", legal_capacity: "Неизвестно", disability_group: "Нет", missing_phones: "Нет сведений", social_links: "Нет сведений", applicant_name: "Учебный заявитель", applicant_phone: "+996 000 000 000" };
+  // Сначала фото: загрузка перечитывает форму и иначе затёрла бы подставленные значения.
+  if (step === 5 && draft.photo_paths.length < 2) await addDemoPhotos();
+  for (const f of steps[step].fields) draft[f[0]] = ex[f[0]];
+  if (step === 6) draft.consent_publication = true;
+  saveDraft();
+  render();
+}
+
+function rowFrom(obj) {
+  const row = {};
+  for (const [k] of allFields) row[k] = typeof obj[k] === "string" ? obj[k].trim() : obj[k];
+  row.birth_year = Number(row.birth_year);
+  row.missing_time = row.missing_time || null;
+  row.photo_paths = obj.photo_paths;
+  row.consent_publication = !!obj.consent_publication;
+  return row;
+}
+
+async function submitDraft() {
+  if (busy) return;
+  const missing = allFields.find(f => !String(draft[f[0]] ?? "").trim());
+  if (missing || !draft.consent_publication || draft.photo_paths.length < 2) { toast("Проверьте обязательные поля" + (missing ? ": " + missing[1] : "")); return; }
+  setBusy(true, "Отправляем заявку…");
+  try {
+    const row = { ...rowFrom(draft), police_report_confirmed: draft.police_report_confirmed, rules_accepted: draft.rules_accepted };
+    const created = await q(sb.from("cases").insert(row).select("id").single());
+    draft = null; saveDraft();
+    setBusy(false);
+    go("success", created.id);
+  } catch (e) { setBusy(false); toast(errText(e)); }
+}
+
+function success() {
+  return '<div class="rolebox"><div style="color:var(--green);font-size:52px">✓</div><h1>Заявка отправлена</h1><p>Номер ' + esc(current?.code || "") + ". Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».</p></div>" + btn("Посмотреть статус", "go('case'," + quote(param) + ")") + '<div class="spacer"></div>' + btn("На главную", "go('home')", "outline");
+}
+
+// --- Списки -------------------------------------------------------------------
+
+function mine() {
+  return "<h1>Мои заявки</h1><p class=\"sub\">Следите за результатами проверки.</p>" + (cases.length ? cases.map(caseCard).join("") : '<div class="empty">У вас пока нет заявок</div>') + btn("Подать заявку", "start()");
+}
+
+function catalog() {
+  const qy = catalogQuery.toLowerCase();
+  const list = published.filter(c => !qy || (c.full_name + " " + c.code + " " + c.place).toLowerCase().includes(qy));
+  return '<h1>Ориентировки</h1><p class="sub">Опубликованные объявления о розыске.</p><div class="filters"><input aria-label="Поиск" placeholder="Поиск по имени, номеру или месту" value="' + esc(catalogQuery) + '" oninput="catalogQuery=this.value;refreshCatalog()"></div><div id="results">' + catalogList(list) + "</div>";
+}
+function catalogList(list) { return list.length ? list.map(caseCard).join("") : '<div class="empty">Ничего не найдено</div>'; }
+function refreshCatalog() { const qy = catalogQuery.toLowerCase(); $("#results").innerHTML = catalogList(published.filter(c => !qy || (c.full_name + " " + c.code + " " + c.place).toLowerCase().includes(qy))); }
+
+function dashboard() {
+  const name = profile?.full_name ? ", " + esc(profile.full_name.split(" ")[0]) : "";
+  const open = cases.filter(c => ["new", "in_review", "needs_info"].includes(c.status)).length;
+  return "<h1>Добрый день" + name + '!</h1><p class="sub">Панель координатора · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "list"], ["На проверке", "in_review", "clock"], ["Опубликованные", "published", "search"], ["Завершены", "closed", "check"]].map(([l, s, i]) => '<button class="stat" style="text-align:left" onclick="filters.status=\'' + s + "';go('applications')\">" + ico(i) + "<b>" + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + '</div><div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
+}
+function filterOptions(k, opts, labels = {}) {
+  return '<select aria-label="' + k + '" onchange="filters.' + k + '=this.value;refreshList()">' + opts.map(x => '<option value="' + esc(x) + '" ' + (filters[k] === x ? "selected" : "") + ">" + esc(labels[x] || x) + "</option>").join("") + "</select>";
+}
+function filtered() {
+  const qy = filters.q.toLowerCase();
+  return cases.filter(c => (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)) && (filters.cat === "Все" || cat(c) === filters.cat) && (filters.status === "Все" || c.status === filters.status) && (filters.health === "Все" || c.health === filters.health) && (!filters.repeat || c.possible_match));
+}
+function listHTML() { const a = filtered(); return '<p class="muted">Найдено: ' + a.length + "</p>" + (a.length ? a.map(caseCard).join("") : '<div class="empty">Ничего не найдено</div>'); }
+function refreshList() { $("#results").innerHTML = listHTML(); }
+function applications() { return listing("Заявки"); }
+function database() { return listing("База поисковых случаев"); }
+function listing(title) {
+  return "<h1>" + title + '</h1><p class="sub">Поиск и фильтрация заявок</p><div class="filters"><input aria-label="Поиск" placeholder="Поиск по имени, номеру или ЕРПП" value="' + esc(filters.q) + '" oninput="filters.q=this.value;refreshList()"><div class="two"><div><label class="field">Возраст</label>' + filterOptions("cat", ["Все", ...categories]) + '</div><div><label class="field">Статус</label>' + filterOptions("status", ["Все", ...Object.keys(STATUS)], STATUS) + '</div></div><label class="field">Особенности здоровья</label>' + filterOptions("health", ["Все", ...healthOptions]) + '<label class="check"><input type="checkbox" ' + (filters.repeat ? "checked" : "") + ' onchange="filters.repeat=this.checked;refreshList()"> Только повторные случаи</label><button class="btn outline small" onclick="filters={q:\'\',cat:\'Все\',status:\'Все\',health:\'Все\',repeat:false};render()">Сбросить фильтры</button></div><div id="results">' + listHTML() + "</div>";
+}
+
+// --- Карточка заявки ----------------------------------------------------------
+
+function summary(c, internal) {
+  const fields = internal ? allFields : allFields.filter(f => publicFields.includes(f[0]));
+  const show = (k, v) => k === "missing_date" ? fmtDate(v) : k === "missing_time" ? fmtTime(v) : v;
+  return '<div class="card"><div class="summary">' + fields.map(f => "<div><dt>" + esc(f[1]) + "</dt><dd>" + esc(show(f[0], c[f[0]]) || "Не указано") + "</dd></div>").join("") + (internal ? "<div><dt>Согласие на публикацию</dt><dd>" + (c.consent_publication ? "Да" : "Нет") + "</dd></div>" : "") + '</div><div class="photo-grid">' + (c.photo_paths || []).map(p => '<div><img src="' + esc(photoSrc(p)) + '" alt="Фото"></div>').join("") + "</div></div>";
+}
+
+function detail() {
+  const c = current;
+  if (!c) return '<button class="link" onclick="history.back()">' + ico("arrow") + ' Назад</button><div class="empty">Заявка не найдена или у вас нет к ней доступа</div>';
+  const back = currentKind === "coordinator" ? "applications" : currentKind === "own" ? "mine" : "catalog";
+  const head = '<button class="link" onclick="go(\'' + back + '\')">' + ico("arrow") + ' Назад</button><div class="row" style="margin:18px 0"><div class="avatar" style="width:90px;height:104px"><img src="' + esc(photoSrc(c.photo_paths?.[0])) + '" alt=""></div><div><div class="overline">' + esc(c.code) + '</div><h1 style="font-size:23px">' + esc(c.full_name) + '</h1><p class="muted">' + c.birth_year + " г. р. · " + cat(c) + " · " + ageText(c) + "</p>" + badge(c.status) + "</div></div>";
+  if (currentKind === "coordinator") return head + coordinatorDetail(c);
+  if (currentKind === "own") return head + ownDetail(c);
+  return head + '<div class="notice hotline"><strong>' + ico("phone") + " Видели этого человека?</strong>Сразу звоните в милицию: <a href=\"tel:" + esc(HOTLINE) + '">' + esc(HOTLINE) + "</a></div><h2>Обстоятельства</h2>" + summary(c, false) + (DEMO || c.is_demo ? '<p class="muted">Учебное объявление. Не распространяйте как реальный розыск.</p>' : "");
+}
+
+function coordinatorDetail(c) {
+  const okData = c.erpp_number && c.investigator_name && c.investigator_phone;
+  const open = currentRequests.filter(r => !r.resolved_at);
+  return '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
+    + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
+    + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>"
+    + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
+}
+
+function ownDetail(c) {
+  return timeline(c) + "<h2>Запрос на уточнение</h2><form onsubmit=\"requestClarify(event)\"><label class=\"field\" for=\"clarification\">Что нужно исправить или добавить?</label><textarea id=\"clarification\" maxlength=\"2000\" required></textarea><div class=\"actions\"><button class=\"btn outline\">Отправить координатору</button></div></form>" + (currentRequests.length ? '<div class="card">' + currentRequests.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + " · " + (r.resolved_at ? "решено" : "ожидает ответа") + "</small></p>").join("") + "</div>" : "") + "<h2>Ваши данные</h2>" + summary(c, true);
+}
+
+function timeline(c) {
+  const order = ["new", "in_review", "published", "closed"], idx = order.indexOf(c.status);
+  return '<div class="card"><h2 style="margin-top:0">Статус обращения</h2><div class="timeline">' + ["Заявка получена", "Проверка координатором", "Ориентировка опубликована", "Поиск завершён"].map((s, i) => '<div class="' + (i < idx ? "done" : i === idx ? "current" : "") + '">' + s + "</div>").join("") + "</div>" + (idx < 0 ? badge(c.status) : "") + "</div>" + eventsHTML();
+}
+function eventsHTML() {
+  if (!currentEvents.length) return "";
+  return '<div class="card">' + currentEvents.map(ev => "<p>" + fmtDateTime(ev.created_at) + " — " + esc(STATUS[ev.to_status]) + "</p>").join("") + "</div>";
+}
+
+async function updateCurrent(patch, okText) {
+  if (busy) return false;
+  setBusy(true);
+  let ok = false;
+  try {
+    await q(sb.from("cases").update(patch).eq("id", current.id));
+    if (okText) toast(okText);
+    ok = true;
+  } catch (e) { toast(errText(e)); }
+  try { await loadCase(current.id); } catch (e) { toast(errText(e)); }
+  setBusy(false);
+  render();
+  return ok;
+}
+function verifyCase(value) {
+  updateCurrent({ verified: value }, value ? "Отмечено как проверенное" : (current.status === "published" ? "Отметка снята. Ориентировка снята с публикации." : "Отметка снята"));
+}
+function changeStatus(s) {
+  if (s === "published") { toast("Опубликуйте ориентировку из предпросмотра."); render(); return; }
+  updateCurrent({ status: s }, "Статус обновлён");
+}
+async function resolveRequest(id) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await q(sb.from("clarification_requests").update({ resolved_at: new Date().toISOString(), resolved_by: uid() }).eq("id", id));
+    toast("Запрос отмечен решённым");
+  } catch (e) { toast(errText(e)); }
+  await loadCase(current.id).catch(e => toast(errText(e)));
+  setBusy(false);
+  render();
+}
+async function requestClarify(e) {
+  e.preventDefault();
+  if (busy) return;
+  setBusy(true);
+  try {
+    await q(sb.from("clarification_requests").insert({ case_id: current.id, message: $("#clarification").value.trim() }));
+    toast("Запрос отправлен координатору");
+  } catch (err) { toast(errText(err)); }
+  await loadCase(current.id).catch(e => toast(errText(e)));
+  setBusy(false);
+  render();
+}
+
+// --- Редактирование (координатор) --------------------------------------------
+// Правки идут в копию и попадают в базу только по кнопке «Сохранить».
+
+function edit() {
+  const c = editCopy;
+  if (!c) return '<div class="empty">Заявка не найдена</div>';
+  const reqs = currentRequests.filter(r => !r.resolved_at);
+  return '<button class="link" onclick="go(\'case\',' + quote(c.id) + ')">' + ico("arrow") + ' Отмена</button><h1>Редактирование</h1><p class="sub">' + esc(c.code) + (c.status === "published" ? " · после сохранения ориентировка вернётся на проверку" : "") + '</p><form id="editForm" onsubmit="saveEdit(event)">' + (reqs.length ? '<div class="notice">Запросы заявителя:' + reqs.map(r => "<br>— " + esc(r.message)).join("") + "</div>" : "") + steps.map(s => "<h2>" + esc(s.title) + "</h2>" + s.fields.map(f => field(f, c)).join("")).join("") + photosUI(c) + '<label class="check"><input type="checkbox" name="consent_publication" ' + (c.consent_publication ? "checked" : "") + '>Согласие на публикацию получено</label><div class="actions"><button class="btn">Сохранить</button></div></form>';
+}
+function collectEdit() {
+  const f = $("#editForm");
+  if (f && editCopy) for (const e of f.elements) if (e.name) editCopy[e.name] = e.type === "checkbox" ? e.checked : e.value;
+}
+async function saveEdit(e) {
+  e.preventDefault();
+  collectEdit();
+  if (editCopy.photo_paths.length < 2) { toast("Нужно минимум два фото."); return; }
+  const wasPublished = current.status === "published";
+  const ok = await updateCurrent(rowFrom(editCopy), wasPublished ? "Сохранено. Ориентировка снята с публикации до повторной проверки." : "Изменения сохранены");
+  if (ok) go("case", current.id);
+}
+
+// --- Ориентировка -------------------------------------------------------------
+
+function poster() {
+  if (!current) return '<div class="empty">Заявка не найдена</div>';
+  return '<button class="link" onclick="go(\'case\',' + quote(current.id) + ')">' + ico("arrow") + ' Назад</button><h1>Ориентировка</h1><p class="sub">Предпросмотр · ' + esc(STATUS[current.status]) + '</p><canvas class="poster" id="poster" width="900" height="1125" aria-label="Ориентировка"></canvas><p class="muted">В ориентировку не попадают здоровье, контакты семьи и данные следователя.</p><div class="stack">' + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (current.status === "published" ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
+}
+
+async function drawPoster() {
+  const c = current, p = $("#poster");
+  if (!p || !c) return;
+  const demo = DEMO || c.is_demo;
+  const ctx = p.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 1125);
+  ctx.fillStyle = "#a9302d"; ctx.fillRect(0, 0, 900, 140);
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+  ctx.font = "bold 64px Arial"; ctx.fillText("ВНИМАНИЕ! РОЗЫСК", 450, demo ? 87 : 95);
+  if (demo) { ctx.font = "bold 24px Arial"; ctx.fillText("УЧЕБНАЯ ОРИЕНТИРОВКА · НЕ РАСПРОСТРАНЯТЬ", 450, 121); }
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = photoSrc(c.photo_paths?.[0]) || demoPhoto();
+  try { await img.decode(); const scale = Math.min(340 / img.width, 465 / img.height); ctx.drawImage(img, 30 + (340 - img.width * scale) / 2, 165, img.width * scale, img.height * scale); } catch { /* без фото */ }
+  ctx.textAlign = "left"; ctx.fillStyle = "#263440";
+  let y = 200;
+  function wrap(text, x, w, size, bold = false, max = 5) {
+    ctx.font = (bold ? "bold " : "") + size + "px Arial";
+    const words = String(text).split(/\s+/);
+    let line = "", lines = [];
+    for (const word of words) { if (ctx.measureText(line + " " + word).width > w && line) { lines.push(line); line = word; } else line += (line ? " " : "") + word; }
+    if (line) lines.push(line);
+    if (lines.length > max) { lines = lines.slice(0, max); lines[max - 1] = lines[max - 1].slice(0, -2) + "…"; }
+    for (const l of lines) { ctx.fillText(l, x, y); y += size * 1.25; }
+  }
+  wrap(c.full_name, 395, 470, 42, true, 3);
+  wrap(c.birth_year + " г. р. · " + ageText(c), 395, 470, 32, true, 1);
+  y += 15;
+  wrap("Пропал(а) " + fmtDate(c.missing_date) + (c.missing_time ? " около " + fmtTime(c.missing_time) : ""), 395, 470, 28, false, 2);
+  wrap(c.place, 395, 470, 27, false, 4);
+  y += 18;
+  wrap("Приметы: рост " + c.height + " см, телосложение " + String(c.build).toLowerCase() + ". " + c.marks, 395, 470, 26, false, 5);
+  y = Math.max(680, y + 30);
+  wrap("Одежда: " + c.clothes, 35, 830, 30, true, 4);
+  y += 12;
+  wrap("Куда направлялся(ась): " + c.destination, 35, 830, 28, false, 3);
+  ctx.textAlign = "center"; ctx.fillStyle = "#a9302d";
+  ctx.font = "bold 44px Arial"; ctx.fillText("Видели этого человека?", 450, 920);
+  ctx.font = "bold 54px Arial"; ctx.fillText("Звоните " + HOTLINE, 450, 980);
+  if (demo) { ctx.save(); ctx.translate(450, 520); ctx.rotate(-Math.PI / 7); ctx.font = "bold 115px Arial"; ctx.fillStyle = "rgba(38,52,64,.23)"; ctx.fillText("SOB.KG · ДЕМО", 0, 0); ctx.restore(); }
+  ctx.fillStyle = "#a9302d"; ctx.fillRect(0, 1010, 900, 115);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial";
+  ctx.fillText(demo ? "НЕ ЯВЛЯЕТСЯ РЕАЛЬНЫМ РОЗЫСКОМ" : c.code, 450, 1062);
+  ctx.font = "25px Arial"; ctx.fillText("IZDE · HACK BISHKEK", 450, 1100);
+}
+
+function posterBlob() { return new Promise(ok => $("#poster").toBlob(ok, "image/png")); }
+
+async function downloadPoster() {
+  await drawPoster();
+  const a = document.createElement("a");
+  a.download = current.code + ".png";
+  a.href = URL.createObjectURL(await posterBlob());
+  a.click();
+  toast("Ориентировка сохранена");
+}
+
+async function approvePoster() {
+  const c = current;
+  if (!c.verified || !c.consent_publication || !c.erpp_number || !c.investigator_name || !c.investigator_phone || c.photo_paths.length < 2) {
+    toast("Сначала отметьте проверку заявления; нужны согласие и 2 фото.");
+    return;
+  }
+  await drawPoster();
+  const blob = await posterBlob();
+  const ok = await updateCurrent({ status: "published" }, "Ориентировка опубликована");
+  if (!ok) return;
+  // Готовую картинку кладём в публичный бакет: её можно отправить ссылкой.
+  const { error } = await sb.storage.from("posters").upload(c.code + ".png", blob, { contentType: "image/png", upsert: true });
+  if (error) toast("Опубликовано, но картинку сохранить не удалось: " + errText(error));
+  go("case", c.id);
+}
+
+// ---------------------------------------------------------------------------
+// Запуск
+// ---------------------------------------------------------------------------
+
+async function init() {
+  if (!sb) { route(); return; }
+  restoreDraft();
+  renderLoading();
+  try {
+    const { data } = await sb.auth.getSession();
+    session = data.session;
+    await loadProfile();
+  } catch (e) { toast(errText(e)); }
+  sb.auth.onAuthStateChange((event, s) => {
+    // Без await внутри: так рекомендует supabase-js.
+    if (event === "TOKEN_REFRESHED") session = s;
+    if (event === "SIGNED_OUT" && session) setTimeout(() => { session = null; profile = null; route(); });
+  });
+  route();
+}
+init();
