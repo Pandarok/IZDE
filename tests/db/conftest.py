@@ -22,6 +22,7 @@ from psycopg import sql
 
 ROOT = Path(__file__).resolve().parents[2]
 STUB = Path(__file__).with_name("supabase_stub.sql")
+AUTO_EXPOSE = Path(__file__).with_name("supabase_stub_auto_expose.sql")
 MIGRATIONS = sorted((ROOT / "supabase" / "migrations").glob("*.sql"))
 SEED = ROOT / "supabase" / "seed.sql"
 
@@ -30,16 +31,21 @@ ADMIN_URL = os.environ.get(
 )
 
 
-@pytest.fixture(scope="session")
-def database_url():
-    """Создаёт временную базу на время всех тестов и удаляет её в конце."""
+@pytest.fixture(scope="session", params=["explicit-grants", "auto-expose"])
+def database_url(request):
+    """Создаёт временную базу на время тестов и удаляет её в конце.
+
+    Все тесты идут дважды: в режиме новых проектов Supabase (права только явные)
+    и старых (права на новые таблицы выдаются автоматически, защищает только RLS).
+    """
     name = f"izde_test_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
         admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
     url = psycopg.conninfo.make_conninfo(ADMIN_URL, dbname=name)
     try:
         with psycopg.connect(url, autocommit=True) as conn:
-            for path in [STUB, *MIGRATIONS, SEED]:
+            setup = [STUB, AUTO_EXPOSE] if request.param == "auto-expose" else [STUB]
+            for path in [*setup, *MIGRATIONS, SEED]:
                 conn.execute(path.read_text(encoding="utf-8"))
         yield url
     finally:

@@ -44,6 +44,19 @@ def test_anon_cannot_write_published_cases(db):
         db.conn.execute("delete from public.published_cases")
 
 
+def test_helper_functions_do_not_leak_cases(db):
+    """Служебные функции нельзя вызвать напрямую, чтобы узнать о чужих заявках."""
+    uid = db.make_user()
+    db.as_anon()
+    with db.raises("permission denied"):
+        db.value("select public.photo_in_submitted_case('demo/a-portrait.svg')")
+    db.as_user(uid)
+    with db.raises("does not exist"):
+        db.value("select public.find_possible_match('Учебный случай А', 1954)")
+    with db.raises():
+        db.value("select public.cases_detect_repeat()")
+
+
 # --- Заявитель ----------------------------------------------------------------
 
 def test_applicant_cannot_publish_or_verify_own_case(db):

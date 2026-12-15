@@ -88,11 +88,4 @@ grant all on storage.objects to anon, authenticated, service_role;
 grant select on storage.buckets to anon, authenticated, service_role;
 grant execute on all functions in schema storage to anon, authenticated, service_role;
 
--- public: права по умолчанию, как в Supabase --------------------------------
--- Supabase выдаёт anon и authenticated все права на новые таблицы в public;
--- защищает только RLS. Тесты должны проверять именно такую конфигурацию.
-
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
