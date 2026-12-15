@@ -91,7 +91,11 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
       : browser ? window.location.origin + window.location.pathname : '';
     const prefix = config.demoMode || c.is_demo ? 'Учебная ориентировка IZDE' : 'Ориентировка IZDE';
     try {
-      if (!browser) {
+      if (!browser && !url) {
+        // Адрес сайта не задан: ссылку дать нельзя, поэтому отправляем текст ориентировки.
+        const text = `Внимание, розыск! ${c.full_name}, ${c.birth_year} г. р. Пропал(а) ${fmtDate(c.missing_date)}, ${c.place}. Видели этого человека? Звоните ${config.hotline}.`;
+        await Share.share({ message: config.demoMode || c.is_demo ? `${prefix} · ${c.code}\n${text}` : text });
+      } else if (!browser) {
         await Share.share({ message: [`${prefix} · ${c.code}`, url].filter(Boolean).join('\n') });
       } else if (navigator.share) {
         await navigator.share({ title: `${prefix} · ${c.code}`, url });
