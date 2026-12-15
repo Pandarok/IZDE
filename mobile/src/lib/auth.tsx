@@ -3,6 +3,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { config } from '@/config';
 import { q, supabase } from '@/lib/supabase';
 
 export type Profile = { id: string; role: 'applicant' | 'coordinator'; full_name: string | null; phone: string | null };
@@ -68,7 +69,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apply(data.session);
     },
     async signUp(email, password) {
-      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: config.websiteUrl || undefined },
+      });
       if (error) throw error;
       if (!data.session) return false;
       await apply(data.session);

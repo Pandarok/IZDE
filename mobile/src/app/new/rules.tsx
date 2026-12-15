@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { CheckRow } from '@/components/fields';
 import { Icon } from '@/components/icon';
 import { Button, Card, H1, H2, LinkButton, Notice, P, Screen } from '@/components/ui';
+import { config } from '@/config';
 import { useAuth } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
 
@@ -43,8 +44,11 @@ export default function RulesScreen() {
       <Card>
         <P>Право на публикацию ориентировки остаётся за организацией.</P>
         <P>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</P>
-        <P>При нарушении условий ориентировка может быть удалена, поиск остановлен. Организация указывает, что после завершения поиска ориентировки не удаляются.</P>
+        <P>При нарушении условий организация может остановить поиск. После завершения поиска ориентировка снимается с публикации в IZDE.</P>
       </Card>
+      {config.privacyUrl ? (
+        <LinkButton title="Как обрабатываются персональные данные" onPress={() => Linking.openURL(config.privacyUrl)} />
+      ) : null}
       <CheckRow label="Заявление зарегистрировано в милиции" checked={draft.policeConfirmed} onChange={v => update({ policeConfirmed: v })} />
       <CheckRow label="Я ознакомился(ась) с правилами" checked={draft.rulesAccepted} onChange={v => update({ rulesAccepted: v })} />
       <Button title="Продолжить" disabled={!ready} onPress={next} style={{ marginTop: 12 }} />

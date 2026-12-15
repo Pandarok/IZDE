@@ -10,7 +10,7 @@ export const supabase = createClient(config.supabaseUrl, config.supabaseKey, {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 

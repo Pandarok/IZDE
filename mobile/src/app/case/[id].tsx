@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Linking, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 
 import { TextField } from '@/components/fields';
 import { useToast } from '@/components/toast';
@@ -12,7 +12,7 @@ import {
   PUBLIC_FIELDS,
   STATUS,
   fetchCase,
-  posterUrl,
+  resolvePoster,
   sendClarification,
   type CaseBase,
   type CaseEvent,
@@ -31,7 +31,8 @@ export default function CaseScreen() {
   const load = useCallback(async () => {
     const detail = await fetchCase(id, signedIn);
     if (detail) await resolvePhotos(detail.data.photo_paths);
-    return detail;
+    const poster = detail?.kind === 'public' ? await resolvePoster(detail.data.poster_path) : null;
+    return detail ? { ...detail, poster } : null;
   }, [id, signedIn]);
   const { data, loading, refreshing, refresh, reload } = useLoader(load);
 
@@ -54,7 +55,7 @@ export default function CaseScreen() {
       {data.kind === 'own' ? (
         <OwnCase c={data.data} events={data.events} requests={data.requests} onChanged={reload} />
       ) : (
-        <PublicCase c={c} />
+        <PublicCase c={c} poster={data.poster} />
       )}
     </Screen>
   );
@@ -80,13 +81,28 @@ function Photos({ paths }: { paths: string[] }) {
 
 // --- Опубликованная ориентировка (видит любой) ---------------------------------
 
-function PublicCase({ c }: { c: CaseBase }) {
-  const [poster, setPoster] = useState(true);
-  const url = posterUrl(c.code);
-  const share = () =>
-    Share.share({
-      message: `Внимание, розыск! ${c.full_name}, ${c.birth_year} г. р. Пропал(а) ${fmtDate(c.missing_date)}, ${c.place}. Видели этого человека? Звоните ${config.hotline}.\n${url}`,
-    });
+function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
+  const toast = useToast();
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
+  const share = async () => {
+    const browser = Platform.OS === 'web';
+    const url = config.websiteUrl
+      ? new URL(`case/${encodeURIComponent(c.id)}`, config.websiteUrl).href
+      : browser ? window.location.origin + window.location.pathname : '';
+    const prefix = config.demoMode || c.is_demo ? 'Учебная ориентировка IZDE' : 'Ориентировка IZDE';
+    try {
+      if (!browser) {
+        await Share.share({ message: [`${prefix} · ${c.code}`, url].filter(Boolean).join('\n') });
+      } else if (navigator.share) {
+        await navigator.share({ title: `${prefix} · ${c.code}`, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast('Ссылка скопирована');
+      }
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') toast('Не удалось поделиться ориентировкой.');
+    }
+  };
 
   return (
     <>
@@ -95,8 +111,8 @@ function PublicCase({ c }: { c: CaseBase }) {
       </Notice>
       <Button title={`Позвонить ${config.hotline}`} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
       <Button title="Поделиться ориентировкой" icon="share" variant="outline" onPress={share} style={{ marginTop: 10 }} />
-      {poster ? (
-        <Image source={{ uri: url }} style={s.poster} resizeMode="contain" onError={() => setPoster(false)} accessibilityLabel="Ориентировка" />
+      {poster && poster !== failedPoster ? (
+        <Image source={{ uri: poster }} style={s.poster} resizeMode="contain" onError={() => setFailedPoster(poster)} accessibilityLabel="Ориентировка" />
       ) : null}
       <H2>Обстоятельства</H2>
       <Card>

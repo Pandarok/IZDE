@@ -37,12 +37,15 @@ npx expo start
 ```
 EXPO_PUBLIC_SUPABASE_URL=https://ваш-проект.supabase.co
 EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
+EXPO_PUBLIC_WEBSITE_URL=https://ваш-сайт.example/
 EXPO_PUBLIC_DEMO_MODE=true
 EXPO_PUBLIC_HOTLINE=102
 ```
 
 В приложение кладётся только publishable key. Ключ `service_role` / secret key
 в приложение не добавлять никогда: его можно достать из любой сборки.
+Адрес сайта используется в письмах для подтверждения регистрации и в ссылках на
+опубликованные ориентировки. Разрешите этот адрес в настройках Supabase Auth.
 
 ## Проверки
 

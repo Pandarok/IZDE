@@ -1,0 +1,6 @@
+[build]
+command = "npm ci --prefix mobile --include=dev && node scripts/build-site.mjs"
+publish = "mobile/dist"
+
+[build.environment]
+NODE_VERSION = "22"

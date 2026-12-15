@@ -305,7 +305,7 @@ const pages = () => ({ home, profile: profilePage, login, rules, form, mine, cat
 function render() {
   const content = (pages()[page] || home)();
   $("#app").innerHTML = header() + '<main class="screen">' + content + "</main>" + nav();
-  if (page === "poster") drawPoster();
+  if (page === "poster" && current) drawPoster(current, $("#poster")).catch(e => toast(errText(e)));
 }
 function renderLoading() {
   $("#app").innerHTML = header() + '<main class="screen"><div class="empty loading">Загрузка…</div></main>' + nav();
@@ -401,7 +401,8 @@ function start(navigate = true) {
 }
 
 function rules() {
-  return '<button class="link" onclick="go(\'home\')">' + ico("arrow") + ' Назад</button><h1 style="margin-top:17px">Перед подачей заявки</h1><div class="notice warning"><strong>' + ico("shield") + " Обязательное условие</strong>Заявление о розыске должно быть зарегистрировано в милиции. Без номера ЕРПП и данных следователя обращение не принимается.</div><h2>Подготовьте</h2><div class=\"card stack\"><div class=\"row\">" + ico("check") + ' Номер регистрации ЕРПП</div><div class="row">' + ico("check") + ' Ф.И.О. и телефон следователя</div><div class="row">' + ico("check") + ' 2–3 фотографии</div></div><h2>Правила SOB.KG</h2><div class="card"><p>Право на публикацию ориентировки остаётся за организацией.</p><p>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</p><p>При нарушении условий ориентировка может быть удалена, поиск остановлен. Организация указывает, что после завершения поиска ориентировки не удаляются.</p></div><label class="check"><input type="checkbox" ' + (draft.police_report_confirmed ? "checked" : "") + ' onchange="draft.police_report_confirmed=this.checked;updateRule()">Заявление зарегистрировано в милиции</label><label class="check"><input type="checkbox" ' + (draft.rules_accepted ? "checked" : "") + ' onchange="draft.rules_accepted=this.checked;updateRule()">Я ознакомился(ась) с правилами</label><button id="ruleNext" class="btn" ' + (draft.police_report_confirmed && draft.rules_accepted ? "" : "disabled") + " onclick=\"step=0;saveDraft();go('form')\">Продолжить</button>";
+  const privacy = cfg.privacyUrl ? '<p><a href="' + esc(cfg.privacyUrl) + '" target="_blank" rel="noopener noreferrer">Как обрабатываются персональные данные</a></p>' : "";
+  return '<button class="link" onclick="go(\'home\')">' + ico("arrow") + ' Назад</button><h1 style="margin-top:17px">Перед подачей заявки</h1><div class="notice warning"><strong>' + ico("shield") + " Обязательное условие</strong>Заявление о розыске должно быть зарегистрировано в милиции. Без номера ЕРПП и данных следователя обращение не принимается.</div><h2>Подготовьте</h2><div class=\"card stack\"><div class=\"row\">" + ico("check") + ' Номер регистрации ЕРПП</div><div class="row">' + ico("check") + ' Ф.И.О. и телефон следователя</div><div class="row">' + ico("check") + ' 2–3 фотографии</div></div><h2>Правила SOB.KG</h2><div class="card"><p>Право на публикацию ориентировки остаётся за организацией.</p><p>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</p><p>При нарушении условий организация может остановить поиск. После завершения поиска ориентировка снимается с публикации в IZDE.</p></div>' + privacy + '<label class="check"><input type="checkbox" ' + (draft.police_report_confirmed ? "checked" : "") + ' onchange="draft.police_report_confirmed=this.checked;updateRule()">Заявление зарегистрировано в милиции</label><label class="check"><input type="checkbox" ' + (draft.rules_accepted ? "checked" : "") + ' onchange="draft.rules_accepted=this.checked;updateRule()">Я ознакомился(ась) с правилами</label><button id="ruleNext" class="btn" ' + (draft.police_report_confirmed && draft.rules_accepted ? "" : "disabled") + " onclick=\"step=0;saveDraft();go('form')\">Продолжить</button>";
 }
 function updateRule() { $("#ruleNext").disabled = !(draft.police_report_confirmed && draft.rules_accepted); saveDraft(); }
 
@@ -630,9 +631,17 @@ function poster() {
   return '<button class="link" onclick="go(\'case\',' + quote(current.id) + ')">' + ico("arrow") + ' Назад</button><h1>Ориентировка</h1><p class="sub">Предпросмотр · ' + esc(STATUS[current.status]) + '</p><canvas class="poster" id="poster" width="900" height="1125" aria-label="Ориентировка"></canvas><p class="muted">В ориентировку не попадают здоровье, контакты семьи и данные следователя.</p><div class="stack">' + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (current.status === "published" ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
 }
 
-async function drawPoster() {
-  const c = current, p = $("#poster");
-  if (!p || !c) return;
+async function drawPoster(c, p) {
+  const src = photoSrc(c.photo_paths?.[0]);
+  if (!src) throw new Error("Не удалось загрузить фото для ориентировки.");
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = src;
+  try {
+    await img.decode();
+  } catch {
+    throw new Error("Не удалось открыть фото для ориентировки.");
+  }
   const demo = DEMO || c.is_demo;
   const ctx = p.getContext("2d");
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 1125);
@@ -640,10 +649,8 @@ async function drawPoster() {
   ctx.fillStyle = "#fff"; ctx.textAlign = "center";
   ctx.font = "bold 64px Arial"; ctx.fillText("ВНИМАНИЕ! РОЗЫСК", 450, demo ? 87 : 95);
   if (demo) { ctx.font = "bold 24px Arial"; ctx.fillText("УЧЕБНАЯ ОРИЕНТИРОВКА · НЕ РАСПРОСТРАНЯТЬ", 450, 121); }
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.src = photoSrc(c.photo_paths?.[0]) || demoPhoto();
-  try { await img.decode(); const scale = Math.min(340 / img.width, 465 / img.height); ctx.drawImage(img, 30 + (340 - img.width * scale) / 2, 165, img.width * scale, img.height * scale); } catch { /* без фото */ }
+  const scale = Math.min(340 / img.width, 465 / img.height);
+  ctx.drawImage(img, 30 + (340 - img.width * scale) / 2, 165, img.width * scale, img.height * scale);
   ctx.textAlign = "left"; ctx.fillStyle = "#263440";
   let y = 200;
   function wrap(text, x, w, size, bold = false, max = 5) {
@@ -676,31 +683,51 @@ async function drawPoster() {
   ctx.font = "25px Arial"; ctx.fillText("IZDE · HACK BISHKEK", 450, 1100);
 }
 
-function posterBlob() { return new Promise(ok => $("#poster").toBlob(ok, "image/png")); }
+async function posterBlob(c, canvas) {
+  await drawPoster(c, canvas);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (blob) resolve(blob);
+      else reject(new Error("Не удалось сохранить ориентировку в PNG."));
+    }, "image/png");
+  });
+}
 
 async function downloadPoster() {
-  await drawPoster();
-  const a = document.createElement("a");
-  a.download = current.code + ".png";
-  a.href = URL.createObjectURL(await posterBlob());
-  a.click();
-  toast("Ориентировка сохранена");
+  const c = current;
+  try {
+    const a = document.createElement("a");
+    a.download = c.code + ".png";
+    a.href = URL.createObjectURL(await posterBlob(c, $("#poster")));
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("Ориентировка сохранена");
+  } catch (e) { toast(errText(e)); }
 }
 
 async function approvePoster() {
   const c = current;
+  if (busy || !c) return;
   if (!c.verified || !c.consent_publication || !c.erpp_number || !c.investigator_name || !c.investigator_phone || c.photo_paths.length < 2) {
     toast("Сначала отметьте проверку заявления; нужны согласие и 2 фото.");
     return;
   }
-  await drawPoster();
-  const blob = await posterBlob();
-  const ok = await updateCurrent({ status: "published" }, "Ориентировка опубликована");
-  if (!ok) return;
-  // Готовую картинку кладём в публичный бакет: её можно отправить ссылкой.
-  const { error } = await sb.storage.from("posters").upload(c.code + ".png", blob, { contentType: "image/png", upsert: true });
-  if (error) toast("Опубликовано, но картинку сохранить не удалось: " + errText(error));
-  go("case", c.id);
+  setBusy(true, "Публикуем ориентировку…");
+  try {
+    const blob = await posterBlob(c, $("#poster"));
+    const posterPath = c.code + "/" + crypto.randomUUID() + ".png";
+    await q(sb.storage.from("posters").upload(posterPath, blob, { contentType: "image/png", cacheControl: "0" }));
+    const published = await q(sb.from("cases").update({ status: "published", poster_path: posterPath })
+      .eq("id", c.id).eq("updated_at", c.updated_at).neq("status", "published").select("id").maybeSingle());
+    if (!published) {
+      await q(sb.storage.from("posters").remove([posterPath]));
+      toast("Заявку уже изменили. Откройте её заново и проверьте данные.");
+    } else {
+      toast("Ориентировка опубликована");
+    }
+    if (page === "poster" && current?.id === c.id) go("case", c.id);
+  } catch (e) { toast(errText(e)); }
+  finally { setBusy(false); }
 }
 
 // ---------------------------------------------------------------------------

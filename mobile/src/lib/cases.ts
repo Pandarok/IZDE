@@ -32,6 +32,7 @@ export type CaseBase = {
   marks: string;
   clothes: string;
   photo_paths: string[];
+  poster_path?: string | null;
   is_demo: boolean;
 };
 
@@ -205,7 +206,9 @@ export async function sendClarification(caseId: string, message: string) {
   await q(supabase.from('clarification_requests').insert({ case_id: caseId, message: message.trim() }));
 }
 
-/** Готовая картинка ориентировки (кладёт координатор при публикации). */
-export function posterUrl(code: string): string {
-  return supabase.storage.from('posters').getPublicUrl(code + '.png').data.publicUrl;
+/** Ссылка для просмотра, пока ориентировка опубликована. */
+export async function resolvePoster(path?: string | null): Promise<string | null> {
+  if (!path) return null;
+  const { data } = await supabase.storage.from('posters').createSignedUrl(path, 60);
+  return data?.signedUrl ?? null;
 }

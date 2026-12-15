@@ -328,3 +328,34 @@ def test_only_coordinators_upload_posters(db):
     db.as_user(coord)
     upload(db, "posters", "IZ-0039.png")
     assert visible(db, "posters", "IZ-0039.png")
+
+
+def test_only_active_poster_is_visible_to_visitors(db):
+    assert db.value("select public from storage.buckets where id = 'posters'") is False
+    coord = db.make_user("coordinator")
+    case_id = db.case_id("IZ-0041")
+    poster = "IZ-0041/00000000-0000-0000-0000-000000000001.png"
+    draft = "IZ-0041/00000000-0000-0000-0000-000000000002.png"
+    db.as_user(coord)
+    upload(db, "posters", poster)
+    upload(db, "posters", draft)
+
+    db.as_anon()
+    assert not visible(db, "posters", poster)
+
+    db.as_user(coord)
+    db.conn.execute(
+        "update public.cases set status = 'published', verified = true, poster_path = %s where id = %s",
+        [poster, case_id],
+    )
+    stranger = db.make_user()
+    for visitor in (None, stranger):
+        db.as_user(visitor) if visitor else db.as_anon()
+        assert visible(db, "posters", poster)
+        assert not visible(db, "posters", draft)
+
+    db.as_user(coord)
+    db.conn.execute("update public.cases set status = 'closed' where id = %s", [case_id])
+    assert db.value("select poster_path from public.cases where id = %s", [case_id]) is None
+    db.as_anon()
+    assert not visible(db, "posters", poster)

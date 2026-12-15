@@ -7,6 +7,8 @@
 //   EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
 //   EXPO_PUBLIC_DEMO_MODE=false
 export const config = {
+  websiteUrl: process.env.EXPO_PUBLIC_WEBSITE_URL || '',
+  privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL || '',
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://ezuxljunkhkbfkgfoafn.supabase.co',
   supabaseKey: process.env.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_R5YXNMkfBbPvBjVhxnC6kw_yvmh2pIo',
   // true — учебный режим: плашка «только вымышленные данные», кнопки учебного заполнения.
