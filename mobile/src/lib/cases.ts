@@ -70,7 +70,7 @@ export type ClarificationRequest = { id: number; message: string; created_at: st
 // --- Поля формы из 7 шагов ---------------------------------------------------
 
 export type FieldKind = 'text' | 'tel' | 'number' | 'textarea' | 'choice' | 'date' | 'time';
-export type FieldDef = { key: string; label: string; kind: FieldKind; hint?: string; options?: string[] };
+export type FieldDef = { key: string; label: string; kind: FieldKind; hint?: string; options?: string[]; optional?: boolean };
 export type StepDef = { title: string; sub: string; fields: FieldDef[] };
 
 export const DISTRICTS = [tx('Ленинский'), tx('Октябрьский'), tx('Первомайский'), tx('Свердловский'), tx('Другой / неизвестно')];
@@ -187,6 +187,31 @@ export function answersFromCase(c: Case): Record<string, string> {
     values[f.key] = f.kind === 'time' ? String(v).slice(0, 5) : String(v);
   }
   return values;
+}
+
+// --- «Я видел(а) этого человека» ---------------------------------------------------
+
+export const SIGHTING_FIELDS: FieldDef[] = [
+  { key: 'seen_date', label: tx('Когда видели'), kind: 'date' },
+  { key: 'seen_time', label: tx('Примерное время'), kind: 'time', optional: true },
+  { key: 'place', label: tx('Где видели'), kind: 'text', hint: tx('Улица, остановка, ориентир') },
+  { key: 'note', label: tx('Что заметили'), kind: 'textarea', hint: tx('Во что был одет, куда шёл, с кем был'), optional: true },
+  { key: 'contact_phone', label: tx('Ваш телефон для связи'), kind: 'tel', hint: '+996 555 000 000' },
+];
+
+/** Сообщение «Я видел(а)». Читают его только автор и координаторы. */
+export async function sendSighting(caseId: string, values: Record<string, string>) {
+  const v = (k: string) => (values[k] ?? '').trim();
+  await q(
+    supabase.from('sightings').insert({
+      case_id: caseId,
+      seen_date: v('seen_date'),
+      seen_time: v('seen_time') || null,
+      place: v('place'),
+      note: v('note'),
+      contact_phone: v('contact_phone'),
+    }),
+  );
 }
 
 // --- Запросы ------------------------------------------------------------------

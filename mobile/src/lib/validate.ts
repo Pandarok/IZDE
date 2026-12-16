@@ -11,7 +11,7 @@ export function validateFields(fields: FieldDef[], values: Record<string, string
   for (const f of fields) {
     const v = (values[f.key] ?? '').trim();
     if (!v) {
-      errors[f.key] = f.kind === 'choice' ? tr('Выберите вариант') : tr('Заполните поле');
+      if (!f.optional) errors[f.key] = f.kind === 'choice' ? tr('Выберите вариант') : tr('Заполните поле');
       continue;
     }
     if (f.key === 'birth_year') {

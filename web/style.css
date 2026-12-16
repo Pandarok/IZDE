@@ -6,3 +6,4 @@
 .link.inline{display:inline;padding:0;margin:0;font-size:inherit;vertical-align:baseline}
 .hotline a{color:var(--red);font-weight:700;font-size:20px;text-decoration:none}
 .rolebox .badge{margin-top:6px}
+.card.sighting-new { border-color: #eb873b; }

@@ -53,6 +53,7 @@ function RootStack() {
         <Stack.Screen name="new/form" options={{ title: tr('Новая заявка') }} />
         <Stack.Screen name="new/quick" options={{ title: tr('Быстрая заявка') }} />
         <Stack.Screen name="complete/[id]" options={{ title: tr('Дополнить анкету') }} />
+        <Stack.Screen name="sighting/[id]" options={{ title: tr('Я видел(а)') }} />
         <Stack.Screen name="new/success" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
     </>

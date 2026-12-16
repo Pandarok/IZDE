@@ -117,6 +117,12 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
         <Text style={{ color: colors.peachText, fontSize: 15 }}>{tr('Сразу звоните в милицию.')}</Text>
       </Notice>
       <Button title={tr('Позвонить {hotline}', { hotline: config.hotline })} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
+      <Button
+        title={tr('Я видел(а) этого человека')}
+        icon="info"
+        onPress={() => router.push({ pathname: '/sighting/[id]', params: { id: c.id } })}
+        style={{ marginTop: 10 }}
+      />
       <Button title={tr('Поделиться ориентировкой')} icon="share" variant="outline" onPress={share} style={{ marginTop: 10 }} />
       {poster && poster !== failedPoster ? (
         <Image source={{ uri: poster }} style={s.poster} resizeMode="contain" onError={() => setFailedPoster(poster)} accessibilityLabel={tr('Ориентировка')} />

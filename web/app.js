@@ -83,14 +83,14 @@ const healthOptions = ["Нет", "Неизвестно", "Деменция / н�
 const steps = [
   { title: "Заявление в милиции", sub: "Данные из зарегистрированного заявления.", fields: [["erpp_number", "Регистрационный номер ЕРПП", "text", "Номер из талона-уведомления"], ["investigator_name", "Ф.И.О. следователя", "text", "Фамилия Имя Отчество"], ["investigator_phone", "Телефон следователя", "tel", "+996 555 000 000"], ["investigator_district", "Район следователя", "select", districts]] },
   { title: "Данные пропавшего", sub: "Введите информацию о человеке.", fields: [["full_name", "Ф.И.О. пропавшего", "text", "Фамилия Имя Отчество"], ["birth_year", "Год рождения", "number", "1980"], ["gender", "Пол", "select", ["Женский", "Мужской", "Не указано"]]] },
-  { title: "Обстоятельства исчезновения", sub: "Когда и где человека видели в последний раз?", fields: [["missing_date", "Дата исчезновения", "date"], ["missing_time", "Время исчезновения", "time"], ["place", "Место исчезновения", "text", "Город, улица, ориентир"], ["destination", "Куда направлялся человек?", "textarea", "Если неизвестно, укажите это"]] },
+  { title: "Обстоятельства исчезновения", sub: "Когда и где человека видели в последний раз?", fields: [["missing_date", "Дата исчезновения", "date"], ["missing_time", "Время исчезновения", "time"], ["place", "Место исчезновения", "text", "Город, улица, ориентир"], ["district", "Район, где видели в последний раз", "select", districts], ["destination", "Куда направлялся человек?", "textarea", "Если неизвестно, укажите это"]] },
   { title: "Внешность и одежда", sub: "Укажите известные приметы.", fields: [["height", "Рост (см)", "text", "165 или неизвестно"], ["weight", "Вес (кг)", "text", "65 или неизвестно"], ["build", "Телосложение", "select", ["Худощавое", "Среднее", "Плотное", "Неизвестно"]], ["marks", "Особые приметы", "textarea", "Шрамы, татуировки или нет сведений"], ["clothes", "Во что был одет(а)", "textarea", "Одежда, обувь, аксессуары"]] },
   { title: "Особенности здоровья", sub: "Видят только вы и координатор. В ориентировку не попадает.", fields: [["health", "Особенности здоровья", "select", healthOptions], ["health_note", "Уточнение", "textarea", "Нет / неизвестно / описание"], ["legal_capacity", "Признан(а) недееспособным(ой)", "select", ["Да", "Нет", "Неизвестно"]], ["disability_group", "Группа инвалидности", "select", ["Нет", "I", "II", "III", "Неизвестно"]]] },
   { title: "Фото и контакты", sub: "Добавьте 2–3 фотографии: портрет и в полный рост.", fields: [["missing_phones", "Номера телефонов пропавшего", "text", "Нет сведений"], ["social_links", "Ссылки на соцсети", "textarea", "Нет сведений"]] },
   { title: "Заявитель и согласие", sub: "Проверьте контактную информацию.", fields: [["applicant_name", "Ф.И.О. заявителя", "text", "Фамилия Имя Отчество"], ["applicant_phone", "Телефон заявителя", "tel", "+996 555 000 000"]] },
 ];
 const allFields = steps.flatMap(s => s.fields);
-const publicFields = ["missing_date", "missing_time", "place", "destination", "height", "weight", "build", "marks", "clothes"];
+const publicFields = ["missing_date", "missing_time", "place", "district", "destination", "height", "weight", "build", "marks", "clothes"];
 
 // ---------------------------------------------------------------------------
 // Состояние
@@ -99,8 +99,9 @@ const publicFields = ["missing_date", "missing_time", "place", "destination", "h
 let session = null, profile = null;
 let page = "home", param = null, routeToken = 0;
 let published = [], cases = [], current = null, currentKind = null, currentEvents = [], currentRequests = [], currentMatch = null;
+let currentSightings = [], openSightings = []; // сообщения «Я видел(а)» (видят координаторы)
 let step = 0, draft = null, editCopy = null, authMode = "signin", afterLogin = null, busy = false;
-let filters = { q: "", cat: "Все", status: "Все", health: "Все", repeat: false };
+let filters = { q: "", cat: "Все", status: "Все", health: "Все", repeat: false, quick: false };
 let catalogQuery = "";
 
 const isCoord = () => profile?.role === "coordinator";
@@ -226,12 +227,15 @@ async function load(p) {
     cases = await q(sb.from("cases").select("*").order("created_at", { ascending: false }));
     await resolvePhotos(cases.map(c => c.photo_paths[0]));
   }
+  if (p === "dashboard") {
+    openSightings = await q(sb.from("sightings").select("id,case_id,created_at").is("handled_at", null).order("created_at", { ascending: false }));
+  }
   if (p === "case" || p === "edit" || p === "poster" || p === "success") await loadCase(param);
   if (p === "edit" && current) editCopy = structuredClone(current);
 }
 
 async function loadCase(id) {
-  current = null; currentKind = null; currentEvents = []; currentRequests = []; currentMatch = null;
+  current = null; currentKind = null; currentEvents = []; currentRequests = []; currentMatch = null; currentSightings = [];
   if (!id) return;
   if (session) {
     current = await q(sb.from("cases").select("*").eq("id", id).maybeSingle());
@@ -246,6 +250,9 @@ async function loadCase(id) {
   if (currentKind !== "public") {
     currentEvents = await q(sb.from("case_events").select("*").eq("case_id", id).order("created_at"));
     currentRequests = await q(sb.from("clarification_requests").select("*").eq("case_id", id).order("created_at", { ascending: false }));
+  }
+  if (currentKind === "coordinator") {
+    currentSightings = await q(sb.from("sightings").select("*").eq("case_id", id).order("created_at", { ascending: false }));
   }
   if (currentKind === "coordinator" && current.possible_match) {
     currentMatch = await q(sb.from("cases").select("id,code,status,created_at,missing_date").eq("id", current.possible_match).maybeSingle());
@@ -325,7 +332,7 @@ function badge(s) {
 }
 function caseCard(c) {
   const src = photoSrc(c.photo_paths?.[0]);
-  return '<button class="case" onclick="go(\'case\',' + quote(c.id) + ')"><div class="avatar">' + (src ? '<img alt="" src="' + esc(src) + '">' : ico("user")) + '</div><div class="copy"><h3>' + esc(c.full_name) + "</h3><small>" + esc(c.code) + " · " + cat(c) + " · " + ageText(c) + "</small>" + badge(c.status) + "</div>" + ico("next") + "</button>";
+  return '<button class="case" onclick="go(\'case\',' + quote(c.id) + ')"><div class="avatar">' + (src ? '<img alt="" src="' + esc(src) + '">' : ico("user")) + '</div><div class="copy"><h3>' + esc(c.full_name) + "</h3><small>" + esc(c.code) + " · " + cat(c) + " · " + ageText(c) + "</small>" + badge(c.status) + (c.kind === "quick" ? ' <span class="badge">Быстрая заявка</span>' : "") + "</div>" + ico("next") + "</button>";
 }
 
 function setup() {
@@ -446,7 +453,7 @@ function nextStep(e) {
   go("form");
 }
 async function fillDemo() {
-  const ex = { erpp_number: "DEMO-0002", investigator_name: "Учебный следователь", investigator_phone: "+996 000 000 000", investigator_district: "Ленинский", full_name: "Учебный случай Д", birth_year: "1952", gender: "Не указано", missing_date: todayISO(), missing_time: "10:30", place: "Учебный адрес, Бишкек", destination: "Неизвестно", height: "165", weight: "65", build: "Среднее", marks: "Нет сведений", clothes: "Куртка, тёмные брюки, обувь", health: "Нет", health_note: "Нет", legal_capacity: "Неизвестно", disability_group: "Нет", missing_phones: "Нет сведений", social_links: "Нет сведений", applicant_name: "Учебный заявитель", applicant_phone: "+996 000 000 000" };
+  const ex = { erpp_number: "DEMO-0002", investigator_name: "Учебный следователь", investigator_phone: "+996 000 000 000", investigator_district: "Ленинский", full_name: "Учебный случай Д", birth_year: "1952", gender: "Не указано", missing_date: todayISO(), missing_time: "10:30", place: "Учебный адрес, Бишкек", district: "Октябрьский", destination: "Неизвестно", height: "165", weight: "65", build: "Среднее", marks: "Нет сведений", clothes: "Куртка, тёмные брюки, обувь", health: "Нет", health_note: "Нет", legal_capacity: "Неизвестно", disability_group: "Нет", missing_phones: "Нет сведений", social_links: "Нет сведений", applicant_name: "Учебный заявитель", applicant_phone: "+996 000 000 000" };
   // Сначала фото: загрузка перечитывает форму и иначе затёрла бы подставленные значения.
   if (step === 5 && draft.photo_paths.length < 2) await addDemoPhotos();
   for (const f of steps[step].fields) draft[f[0]] = ex[f[0]];
@@ -500,21 +507,21 @@ function refreshCatalog() { const qy = catalogQuery.toLowerCase(); $("#results")
 function dashboard() {
   const name = profile?.full_name ? ", " + esc(profile.full_name.split(" ")[0]) : "";
   const open = cases.filter(c => ["new", "in_review", "needs_info"].includes(c.status)).length;
-  return "<h1>Добрый день" + name + '!</h1><p class="sub">Панель координатора · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "list"], ["На проверке", "in_review", "clock"], ["Опубликованные", "published", "search"], ["Завершены", "closed", "check"]].map(([l, s, i]) => '<button class="stat" style="text-align:left" onclick="filters.status=\'' + s + "';go('applications')\">" + ico(i) + "<b>" + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + '</div><div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
+  return "<h1>Добрый день" + name + '!</h1><p class="sub">Панель координатора · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "list"], ["На проверке", "in_review", "clock"], ["Опубликованные", "published", "search"], ["Завершены", "closed", "check"]].map(([l, s, i]) => '<button class="stat" style="text-align:left" onclick="filters.status=\'' + s + "';go('applications')\">" + ico(i) + "<b>" + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + "</div>" + sightingsNotice() + '<div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
 }
 function filterOptions(k, opts, labels = {}) {
   return '<select aria-label="' + k + '" onchange="filters.' + k + '=this.value;refreshList()">' + opts.map(x => '<option value="' + esc(x) + '" ' + (filters[k] === x ? "selected" : "") + ">" + esc(labels[x] || x) + "</option>").join("") + "</select>";
 }
 function filtered() {
   const qy = filters.q.toLowerCase();
-  return cases.filter(c => (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)) && (filters.cat === "Все" || cat(c) === filters.cat) && (filters.status === "Все" || c.status === filters.status) && (filters.health === "Все" || c.health === filters.health) && (!filters.repeat || c.possible_match));
+  return cases.filter(c => (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)) && (filters.cat === "Все" || cat(c) === filters.cat) && (filters.status === "Все" || c.status === filters.status) && (filters.health === "Все" || c.health === filters.health) && (!filters.repeat || c.possible_match) && (!filters.quick || c.kind === "quick"));
 }
 function listHTML() { const a = filtered(); return '<p class="muted">Найдено: ' + a.length + "</p>" + (a.length ? a.map(caseCard).join("") : '<div class="empty">Ничего не найдено</div>'); }
 function refreshList() { $("#results").innerHTML = listHTML(); }
 function applications() { return listing("Заявки"); }
 function database() { return listing("База поисковых случаев"); }
 function listing(title) {
-  return "<h1>" + title + '</h1><p class="sub">Поиск и фильтрация заявок</p><div class="filters"><input aria-label="Поиск" placeholder="Поиск по имени, номеру или ЕРПП" value="' + esc(filters.q) + '" oninput="filters.q=this.value;refreshList()"><div class="two"><div><label class="field">Возраст</label>' + filterOptions("cat", ["Все", ...categories]) + '</div><div><label class="field">Статус</label>' + filterOptions("status", ["Все", ...Object.keys(STATUS)], STATUS) + '</div></div><label class="field">Особенности здоровья</label>' + filterOptions("health", ["Все", ...healthOptions]) + '<label class="check"><input type="checkbox" ' + (filters.repeat ? "checked" : "") + ' onchange="filters.repeat=this.checked;refreshList()"> Только повторные случаи</label><button class="btn outline small" onclick="filters={q:\'\',cat:\'Все\',status:\'Все\',health:\'Все\',repeat:false};render()">Сбросить фильтры</button></div><div id="results">' + listHTML() + "</div>";
+  return "<h1>" + title + '</h1><p class="sub">Поиск и фильтрация заявок</p><div class="filters"><input aria-label="Поиск" placeholder="Поиск по имени, номеру или ЕРПП" value="' + esc(filters.q) + '" oninput="filters.q=this.value;refreshList()"><div class="two"><div><label class="field">Возраст</label>' + filterOptions("cat", ["Все", ...categories]) + '</div><div><label class="field">Статус</label>' + filterOptions("status", ["Все", ...Object.keys(STATUS)], STATUS) + '</div></div><label class="field">Особенности здоровья</label>' + filterOptions("health", ["Все", ...healthOptions]) + '<label class="check"><input type="checkbox" ' + (filters.repeat ? "checked" : "") + ' onchange="filters.repeat=this.checked;refreshList()"> Только повторные случаи</label><label class="check"><input type="checkbox" ' + (filters.quick ? "checked" : "") + ' onchange="filters.quick=this.checked;refreshList()"> Только быстрые заявки (анкета не дополнена)</label><button class="btn outline small" onclick="filters={q:\'\',cat:\'Все\',status:\'Все\',health:\'Все\',repeat:false,quick:false};render()">Сбросить фильтры</button></div><div id="results">' + listHTML() + "</div>";
 }
 
 // --- Карточка заявки ----------------------------------------------------------
@@ -538,10 +545,40 @@ function detail() {
 function coordinatorDetail(c) {
   const okData = c.erpp_number && c.investigator_name && c.investigator_phone;
   const open = currentRequests.filter(r => !r.resolved_at);
-  return '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
+  const quickNote = c.kind === "quick" ? '<div class="notice warning"><strong>Быстрая заявка</strong>Заявитель ещё не дополнил подробную анкету: нет данных заявления, примет и фото. Свяжитесь с ним по телефону ' + esc(c.applicant_phone) + '. Опубликовать ориентировку можно после дополнения.</div>' : "";
+  return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
     + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
     + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>"
-    + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
+    + sightingsHTML() + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
+}
+
+// --- «Я видел(а)» -------------------------------------------------------------
+
+function sightingsNotice() {
+  if (!openSightings.length) return "";
+  const byCase = new Map();
+  for (const sgt of openSightings) byCase.set(sgt.case_id, (byCase.get(sgt.case_id) || 0) + 1);
+  const code = id => cases.find(c => c.id === id)?.code || "заявка";
+  return '<div class="notice warning"><strong>' + ico("info") + " Новые сообщения «Я видел(а)»: " + openSightings.length + "</strong>"
+    + [...byCase].map(([id, n]) => '<button class="link inline" onclick="go(\'case\',' + quote(id) + ')">' + esc(code(id)) + "</button> · " + n).join("<br>") + "</div>";
+}
+function sightingsHTML() {
+  if (!currentSightings.length) return "";
+  return "<h2>Сообщения «Я видел(а)»</h2>" + currentSightings.map(sgt => '<div class="card' + (sgt.handled_at ? "" : " sighting-new") + '"><p><strong>' + fmtDate(sgt.seen_date) + (sgt.seen_time ? ", " + fmtTime(sgt.seen_time) : "") + " · " + esc(sgt.place) + "</strong></p>"
+    + (sgt.note ? "<p>" + esc(sgt.note) + "</p>" : "")
+    + '<p>Телефон: <a href="tel:' + esc(sgt.contact_phone.replace(/[^0-9+]/g, "")) + '">' + esc(sgt.contact_phone) + "</a></p>"
+    + '<p class="muted">Получено ' + fmtDateTime(sgt.created_at) + " · " + (sgt.handled_at ? "обработано " + fmtDateTime(sgt.handled_at) : '<button class="link inline" onclick="handleSighting(' + Number(sgt.id) + ')">Отметить обработанным</button>') + "</p></div>").join("");
+}
+async function handleSighting(id) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await q(sb.from("sightings").update({ handled_at: new Date().toISOString() }).eq("id", id));
+    toast("Сообщение отмечено обработанным");
+  } catch (e) { toast(errText(e)); }
+  await loadCase(current.id).catch(e => toast(errText(e)));
+  setBusy(false);
+  render();
 }
 
 function ownDetail(c) {
@@ -708,6 +745,10 @@ async function downloadPoster() {
 async function approvePoster() {
   const c = current;
   if (busy || !c) return;
+  if (c.kind === "quick") {
+    toast("Это быстрая заявка: сначала заявитель должен дополнить анкету.");
+    return;
+  }
   if (!c.verified || !c.consent_publication || !c.erpp_number || !c.investigator_name || !c.investigator_phone || c.photo_paths.length < 2) {
     toast("Сначала отметьте проверку заявления; нужны согласие и 2 фото.");
     return;

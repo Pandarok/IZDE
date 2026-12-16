@@ -56,8 +56,10 @@ export function CheckRow({ label, checked, onChange }: { label: string; checked:
 export function FormField({ def, value, onChange, error }: { def: FieldDef; value: string; onChange: (v: string) => void; error?: string }) {
   // Подписи и варианты переводятся при показе; в базу уходит русское значение варианта.
   const label = tr(def.label);
-  if (def.kind === 'choice') return <ChoiceField label={label} options={def.options ?? []} value={value} onChange={onChange} error={error} required />;
-  if (def.kind === 'date' || def.kind === 'time') return <DateField label={label} mode={def.kind} value={value} onChange={onChange} error={error} />;
+  if (def.kind === 'choice') return <ChoiceField label={label} options={def.options ?? []} value={value} onChange={onChange} error={error} required={!def.optional} />;
+  if (def.kind === 'date' || def.kind === 'time') {
+    return <DateField label={label} mode={def.kind} value={value} onChange={onChange} error={error} required={!def.optional} testID={'f-' + def.key} />;
+  }
   const keyboard: KeyboardTypeOptions | undefined = def.kind === 'tel' ? 'phone-pad' : def.kind === 'number' ? 'number-pad' : undefined;
   return (
     <TextField
@@ -70,7 +72,7 @@ export function FormField({ def, value, onChange, error }: { def: FieldDef; valu
       keyboardType={keyboard}
       autoComplete={def.kind === 'tel' ? 'tel' : 'off'}
       error={error}
-      required
+      required={!def.optional}
     />
   );
 }
