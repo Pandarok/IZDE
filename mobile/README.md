@@ -68,3 +68,13 @@ npx eas-cli@latest build -p android --profile preview
 Понадобится бесплатный аккаунт expo.dev. Адрес сайта для ссылок «Поделиться» в APK
 задан в `eas.json` (`EXPO_PUBLIC_WEBSITE_URL`): он должен совпадать с адресом сайта на Netlify. Папки `ios/` и `android/` генерируются
 автоматически — настройки меняются в `app.json`.
+
+## Данные карты
+
+Контуры районов Бишкека в `src/data/bishkek-districts.json` — © участники
+[OpenStreetMap](https://www.openstreetmap.org/copyright), лицензия
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (выгрузка
+[Geofabrik](https://download.geofabrik.de/asia/kyrgyzstan.html), упрощено для показа;
+файл взят из прототипа POLARIS KG). Лицензия данных отдельная от кода; подпись об
+авторстве показывается под схемой. Границы на схеме могут отличаться от муниципальных.
+
