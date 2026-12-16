@@ -11,3 +11,5 @@
 .case-stats { margin: 12px 0; }
 .case-stats > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .case-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.gemini-panel { margin-top: 12px; }

@@ -108,6 +108,7 @@ def test_search_estimate_and_statistics_use_confirmed_recoveries(db):
     with db.raises("доступно координатору"):
         db.value(recovery, [records[0], "Парк"])
     assert db.all("select * from public.case_search_suggestion(%s)", [current]) == []
+    assert db.all("select * from public.case_search_evidence(%s)", [current]) == []
     assert db.value("select public.coordinator_case_statistics(false)") is None
     db.as_user(coordinator)
     with db.raises("должен быть завершён"):
@@ -119,6 +120,7 @@ def test_search_estimate_and_statistics_use_confirmed_recoveries(db):
             assert db.one("select * from public.case_search_suggestion(%s)", [current]) == (4, None, None)
 
     assert db.one("select * from public.case_search_suggestion(%s)", [current]) == (5, 2, ["Парк"])
+    assert db.one("select * from public.case_search_evidence(%s)", [current]) == (5, 2, ["Парк"], [3])
     statistics = db.value("select public.coordinator_case_statistics(false)")
     assert statistics["total"] == 8
     assert statistics["statuses"] == {"new": 1, "closed": 7}
@@ -129,3 +131,51 @@ def test_search_estimate_and_statistics_use_confirmed_recoveries(db):
     assert statistics["districts"][0] == {"district": DISTRICT, "total": 7}
     db.as_user(reporter)
     assert db.all("select * from public.case_recoveries") == []
+
+
+def test_gemini_duplicate_signals_follow_existing_match_visibility(db):
+    coordinator = db.make_user("coordinator")
+    owner = db.make_user()
+    applicant = db.make_user()
+    db.as_user(owner)
+    older = insert_case(db, case_values(owner, full_name=NAME, district=DISTRICT))[0]
+    db.as_user(applicant)
+    source = insert_case(db, case_values(applicant, full_name=VARIANT, district=DISTRICT))[0]
+    signal_sql = "select public.case_gemini_duplicate_signals(%s, %s)"
+    assert db.value(signal_sql, [source, older]) is None
+    db.as_user(coordinator)
+    signals = db.value(signal_sql, [source, older])
+    assert set(signals) == {
+        "name_similarity", "birth_year_difference", "approximate_birth_year",
+        "same_disappearance_day", "same_last_seen_district",
+    }
+    assert 0.72 <= signals["name_similarity"] < 1
+    assert signals["birth_year_difference"] == 0
+    assert signals["same_last_seen_district"] is True
+    assert db.value(signal_sql, [source, source]) is None
+    db.conn.execute("update public.cases set status = 'published', verified = true where id = %s", [older])
+    db.as_user(applicant)
+    assert db.value(signal_sql, [source, older]) == signals
+    db.as_anon()
+    with db.raises("permission denied"):
+        db.value(signal_sql, [source, older])
+
+
+def test_gemini_quota_is_limited_per_account(db):
+    applicant = db.make_user()
+    other = db.make_user()
+    quota_sql = "select public.consume_case_gemini_quota()"
+    db.as_user(applicant)
+    assert all(db.value(quota_sql) is True for _ in range(20))
+    assert db.value(quota_sql) is False
+    with db.raises("permission denied"):
+        db.value("select calls from public.case_gemini_quota")
+    db.as_user(other)
+    assert db.value(quota_sql) is True
+    db.as_admin()
+    db.conn.execute(
+        "update public.case_gemini_quota set window_start = window_start - interval '1 hour' where user_id = %s",
+        [applicant],
+    )
+    db.as_user(applicant)
+    assert db.value(quota_sql) is True

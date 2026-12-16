@@ -466,6 +466,13 @@
     // },
   },
 
+  "functions": {
+    "case-gemini": {
+      // The function verifies the user's access token with Supabase Auth.
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

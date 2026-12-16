@@ -102,7 +102,7 @@ let published = [], cases = [], current = null, currentKind = null, currentEvent
 let currentSightings = [], openSightings = []; // сообщения «Я видел(а)» (видят координаторы)
 let currentReopen = null, currentSuggestion = null, currentRecovery = null;
 let pendingReopens = [], repeatCases = new Set(), caseStats = null;
-let statsDemo = false;
+let statsDemo = false, lastAutomaticAssessment = null;
 let step = 0, draft = null, editCopy = null, authMode = "signin", afterLogin = null, busy = false;
 let filters = { q: "", cat: "Все", status: "Все", health: "Все", repeat: false, quick: false };
 let catalogQuery = "";
@@ -338,6 +338,13 @@ function render() {
   const content = (pages()[page] || home)();
   $("#app").innerHTML = header() + '<main class="screen">' + content + "</main>" + nav();
   if (page === "poster" && current) drawPoster(current, $("#poster")).catch(e => toast(errText(e)));
+  if (page === "success" && currentMatch && !currentReopen) {
+    const key = current.id + "/" + currentMatch.id;
+    if (lastAutomaticAssessment !== key) {
+      lastAutomaticAssessment = key;
+      askGemini("duplicate");
+    }
+  }
 }
 function renderLoading() {
   $("#app").innerHTML = header() + '<main class="screen"><div class="empty loading">Загрузка…</div></main>' + nav();
@@ -572,7 +579,7 @@ function coordinatorDetail(c) {
   const open = currentRequests.filter(r => !r.resolved_at);
   const quickNote = c.kind === "quick" ? '<div class="notice warning"><strong>Быстрая заявка</strong>Заявитель ещё не дополнил подробную анкету: нет данных заявления, примет и фото. Свяжитесь с ним по телефону ' + esc(c.applicant_phone) + '. Опубликовать ориентировку можно после дополнения.</div>' : "";
   return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.missing_date) + ")" : "") + "</div>"
-    + reopenReviewHTML() + searchAreaHTML(c)
+    + (currentMatch ? geminiPanel("duplicate") : "") + reopenReviewHTML() + searchAreaHTML(c)
     + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
     + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>"
     + sightingsHTML() + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
@@ -601,7 +608,7 @@ function applicantMatchHTML() {
     + (currentMatch.can_reopen
       ? '<p>Если это тот же человек и он снова пропал, попросите координатора возобновить поиск.</p>'
         + btn("Запросить возобновление", "requestReopen()", "outline")
-      : "") + "</div>";
+      : "") + geminiPanel("duplicate") + "</div>";
 }
 
 function reopenQueueHTML() {
@@ -650,7 +657,7 @@ function statisticsHTML() {
     + statsList(s.months.map(r => [r.month, r.total]))
     + "<h3>Районы последнего появления</h3>"
     + (s.districts.length ? statsList(s.districts.map(r => [r.district || "Район не указан", r.total])) : '<p class="muted">Заявок пока нет</p>')
-    + "</div>";
+    + (s.total ? geminiPanel("statistics") : "") + "</div>";
 }
 
 async function changeStatsScope(value) {
@@ -677,7 +684,56 @@ function searchAreaHTML(c) {
   return headline + "В 80% похожих случаев людей находили в пределах примерно " + esc(radius_km)
     + " км по прямой от места последнего появления."
     + (landmarks?.length ? "<br>Частые ориентиры: " + landmarks.map(esc).join(", ") + "." : "")
-    + "<br>Основано на " + esc(sample_size) + " случаях в том же районе с разницей в возрасте до 10 лет. Сверьте оценку с актуальными сведениями.</div>";
+    + "<br>Основано на " + esc(sample_size) + " случаях в том же районе с разницей в возрасте до 10 лет. Сверьте оценку с актуальными сведениями."
+    + geminiPanel("search") + "</div>";
+}
+
+const GEMINI_TITLES = {
+  duplicate: "Оценить совпадение с Gemini",
+  statistics: "Получить сводку Gemini",
+  search: "Получить подсказку Gemini",
+};
+
+const GEMINI_MATCH = {
+  strong_match: "Признаки хорошо совпадают. Личность нужно подтвердить вручную.",
+  possible_match: "Совпадение возможно. Сверьте данные обеих заявок.",
+  weak_match: "Признаки совпадают слабо. Сверьте данные обеих заявок.",
+};
+
+function geminiButton(kind, loading = false) {
+  return btn(loading ? "Gemini анализирует…" : GEMINI_TITLES[kind],
+    "askGemini(" + quote(kind) + ")", "outline", loading ? "disabled" : "");
+}
+
+function geminiPanel(kind) {
+  return '<div class="gemini-panel" id="gemini-' + kind + '" aria-live="polite">' + geminiButton(kind) + "</div>";
+}
+
+async function askGemini(kind) {
+  const panel = $(`#gemini-${kind}`);
+  if (!panel || panel.dataset.loading) return;
+  const body = kind === "statistics" ? { kind, demo: statsDemo }
+    : kind === "search" ? { kind, caseId: current.id }
+    : { kind, caseId: current.id, targetId: currentMatch?.id };
+  panel.dataset.loading = "true";
+  panel.innerHTML = geminiButton(kind, true);
+  try {
+    const result = await q(sb.functions.invoke("case-gemini", { body }));
+    const text = kind === "statistics" ? result.summary
+      : kind === "duplicate" ? GEMINI_MATCH[result.assessment]
+      : result.landmark
+        ? "Начните с исторической зоны вокруг места последнего появления. Среди повторяющихся ориентиров проверьте сведения о месте «" + result.landmark + "»."
+        : "Сначала проверьте сведения о месте последнего появления и ближайшей зоне в пределах исторического радиуса.";
+    if (!text) throw new Error("Empty Gemini result");
+    panel.innerHTML = '<p><strong>Gemini</strong> ' + esc(text) + '</p>';
+  } catch (error) {
+    const text = error?.context?.status === 429
+      ? "Достигнут лимит запросов к Gemini. Повторите позже."
+      : "Gemini сейчас недоступен. Данные и обычная проверка доступны.";
+    panel.innerHTML = '<p class="muted">' + text + '</p>' + geminiButton(kind);
+  } finally {
+    delete panel.dataset.loading;
+  }
 }
 
 function recoveryFormHTML(c) {

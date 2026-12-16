@@ -19,7 +19,7 @@ export default function SuccessScreen() {
             : tr('Номер {code}. Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».', { code: String(code) })}
         </Muted>
       </View>
-      {id ? <CaseMatch key={id} id={id} /> : null}
+      {id ? <CaseMatch key={id} id={id} autoAssess /> : null}
       {quick ? (
         <Button title={tr('Дополнить анкету сейчас')} onPress={() => router.replace({ pathname: '/complete/[id]', params: { id } })} style={{ marginBottom: 10 }} />
       ) : null}
