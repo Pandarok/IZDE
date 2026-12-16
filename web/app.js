@@ -1,5 +1,5 @@
 "use strict";
-// IZDE — интерфейс. Данные, вход и фото хранятся в Supabase (см. supabase/ и README.md).
+// Polaris (бывш. IZDE) — сайт и панель координатора. Данные, вход и фото хранятся в Supabase (см. supabase/ и README.md).
 
 // ---------------------------------------------------------------------------
 // Утилиты
@@ -7,9 +7,28 @@
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const icons = { home: '<path d="m3 10 9-7 9 7v10H4V10"/><path d="M9 20v-7h6v7"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>', list: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/>', user: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>', arrow: '<path d="m15 18-6-6 6-6"/>', next: '<path d="m9 18 6-6-6-6"/>', shield: '<path d="M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 4 4L19 6"/>', grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>', db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>', image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>', phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2"/>', edit: '<path d="m15 4 5 5-11 11H4v-5zM12 7l5 5"/>', download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>', logout: '<path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4"/>' };
+const icons = { home: '<path d="m3 10 9-7 9 7v10H4V10"/><path d="M9 20v-7h6v7"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>', list: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/>', user: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>', arrow: '<path d="m15 18-6-6 6-6"/>', next: '<path d="m9 18 6-6-6-6"/>', shield: '<path d="M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 4 4L19 6"/>', grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>', db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>', image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>', phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2"/>', edit: '<path d="m15 4 5 5-11 11H4v-5zM12 7l5 5"/>', download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>', logout: '<path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4"/>', inbox: '<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>', pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' };
 const ico = n => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + (icons[n] || icons.info) + "</svg>";
 const btn = (t, action, cls = "", attrs = "") => '<button class="btn ' + cls + '" onclick="' + action + '" ' + attrs + ">" + t + "</button>";
+// Логотип POLARIS: вместо буквы «O» — компас (как в макете).
+const COMPASS = '<svg class="compass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8 14.1 12h-4.2z" fill="#921F32"/><path d="M12 21.2 9.9 12h4.2z" fill="#921F32"/><path d="M2.8 12 12 9.9v4.2z" fill="currentColor"/><path d="M21.2 12 12 14.1V9.9z" fill="currentColor"/></svg>';
+const logo = (cls = "") => '<span class="logo ' + cls + '" aria-label="POLARIS">P' + COMPASS + "LARIS</span>";
+
+// Телефон в формате +996 000 000 000: код подставляется сам, дальше ровно 9 цифр.
+const PHONE_RE = /^\+996 \d{3} \d{3} \d{3}$/;
+function formatPhone(v) {
+  let d = String(v || "").replace(/\D/g, "");
+  if (d.startsWith("996")) d = d.slice(3);
+  if (d.startsWith("0")) d = d.slice(1); // местный формат 0555 123 456
+  d = d.slice(0, 9);
+  return ("+996 " + [d.slice(0, 3), d.slice(3, 6), d.slice(6, 9)].filter(Boolean).join(" ")).trimEnd() + (d.length ? "" : " ");
+}
+/** Пустое поле (только «+996») — телефона нет; иначе нужен полный номер. */
+const phoneValue = v => (String(v || "").replace(/\D/g, "").replace(/^996/, "") ? String(v).trim() : "");
+const phoneOk = v => !phoneValue(v) || PHONE_RE.test(phoneValue(v));
+const PHONE_HINT = "Введите 9 цифр после +996";
+const phoneAttrs = 'type="tel" inputmode="tel" maxlength="16" oninput="this.value=formatPhone(this.value)" pattern="\\+996 [0-9]{3} [0-9]{3} [0-9]{3}" title="' + PHONE_HINT + '"';
+
 const quote = v => "'" + String(v).replace(/[^a-zA-Z0-9-]/g, "") + "'"; // для id в onclick
 
 function todayISO() {
@@ -77,7 +96,7 @@ const HOTLINE = cfg.hotline || "102";
 
 const districts = ["Ленинский", "Октябрьский", "Первомайский", "Свердловский", "Другой / неизвестно"];
 const categories = ["Дети", "Подростки", "Взрослые", "Пожилые"];
-const STATUS = { new: "Новая", in_review: "На проверке", needs_info: "Требуется уточнение", published: "Опубликована", closed: "Поиск завершён", rejected: "Отклонена" };
+const STATUS = { new: "Новая заявка", in_review: "На проверке", needs_info: "Нужны данные", published: "В поиске", closed: "Поиск завершён", rejected: "Отклонена" };
 const healthOptions = ["Нет", "Неизвестно", "Деменция / нарушения памяти", "Особенности развития", "Психическое заболевание", "Другое"];
 
 const steps = [
@@ -101,8 +120,10 @@ let session = null, profile = null;
 let page = "home", param = null, routeToken = 0;
 let published = [], cases = [], current = null, currentKind = null, currentEvents = [], currentRequests = [], currentMatch = null;
 let currentSightings = [], openSightings = []; // сообщения «Я видел(а)» (видят координаторы)
+let requested = "home", profileEditing = false; // какая вкладка выбрана (П-01); профиль в режиме правки (Д-02)
+let inboxTab = "new", baseTab = "all";
 let step = 0, draft = null, editCopy = null, authMode = "signin", afterLogin = null, busy = false;
-let filters = { q: "", cat: "Все", status: "Все", health: "Все", repeat: false, quick: false };
+let filters = { q: "" };
 let catalogQuery = "";
 
 const isCoord = () => profile?.role === "coordinator";
@@ -282,6 +303,7 @@ async function route() {
   const token = ++routeToken;
   const [, p, id] = location.hash.split("/");
   page = p || (isCoord() ? "dashboard" : "home");
+  requested = page;
   param = id ? decodeURIComponent(id) : null;
   if (!sb) { page = "setup"; render(); return; }
   if (LOGIN_PAGES.includes(page) && !session) { afterLogin = location.hash; page = "login"; }
@@ -301,13 +323,19 @@ window.addEventListener("hashchange", route);
 // ---------------------------------------------------------------------------
 
 function header() {
-  return '<header><div class="brand">izde<span>.</span><small>' + (isCoord() ? "КООРДИНАТОР" : "ПОИСК И ПОМОЩЬ") + '</small></div><button class="iconbtn" aria-label="Профиль" onclick="go(\'profile\')">' + ico("user") + "</button></header>" + (DEMO ? '<div class="demo">' + ico("info") + " Учебный прототип · Только вымышленные данные</div>" : "");
+  return '<header><div class="brand">' + logo() + "<small>" + (isCoord() ? "КООРДИНАТОР" : "ПОИСК И ПОМОЩЬ") + '</small></div><button class="iconbtn" aria-label="Профиль" onclick="go(\'profile\')">' + ico("user") + "</button></header>" + (DEMO ? '<div class="demo">' + ico("info") + " Учебный прототип · Только вымышленные данные</div>" : "");
+}
+/** Какой пункт нижней панели подсвечен: по выбранному разделу, даже если вместо него показан вход (П-01). */
+function activeTab() {
+  if (isCoord()) return { dashboard: "dashboard", applications: "applications", case: "applications", edit: "applications", poster: "applications", database: "database", profile: "profile", login: "profile" }[requested] || "dashboard";
+  return { home: "home", catalog: "catalog", case: currentKind === "own" ? "mine" : "catalog", mine: "mine", rules: "mine", form: "mine", success: "mine", profile: "profile", login: "profile" }[requested] || "home";
 }
 function nav() {
   const items = isCoord()
-    ? [["dashboard", "grid", "Обзор"], ["applications", "list", "Заявки"], ["database", "db", "База"], ["profile", "user", "Профиль"]]
+    ? [["dashboard", "home", "Главная"], ["applications", "inbox", "Входящие"], ["database", "pin", "Поиски"], ["profile", "user", "Профиль"]]
     : [["home", "home", "Главная"], ["catalog", "search", "Поиск"], ["mine", "list", "Заявки"], ["profile", "user", "Профиль"]];
-  return '<nav class="nav">' + items.map(([p, i, l]) => '<button class="' + (page === p ? "active" : "") + '" onclick="go(\'' + p + "')\">" + ico(i) + l + "</button>").join("") + "</nav>";
+  const active = activeTab();
+  return '<nav class="nav">' + items.map(([p, i, l]) => '<button class="' + (active === p ? "active" : "") + '"' + (active === p ? ' aria-current="page"' : "") + ' onclick="go(\'' + p + "')\">" + ico(i) + l + "</button>").join("") + "</nav>";
 }
 const pages = () => ({ home, profile: profilePage, login, rules, form, mine, catalog, dashboard, applications, database, case: detail, edit, poster, success, setup });
 function render() {
@@ -328,7 +356,7 @@ function setBusy(on, text) {
 }
 
 function badge(s) {
-  const cls = s === "published" || s === "closed" ? "green" : s === "needs_info" || s === "rejected" ? "red" : s === "new" ? "" : "gray";
+  const cls = s === "published" || s === "new" || s === "needs_info" ? "live" : s === "in_review" ? "steel" : "gray";
   return '<span class="badge ' + cls + '">' + esc(STATUS[s] || s) + "</span>";
 }
 function caseCard(c) {
@@ -341,20 +369,28 @@ function setup() {
 }
 
 function home() {
-  return '<div class="hero"><div class="overline" style="color:#f2b78b">Бишкек · Помощь близким</div><h1 style="margin-top:10px">Вместе найдём близких</h1><p>Подайте заявку и помогите координаторам быстрее подготовить ориентировку.</p>' + btn(ico("plus") + " Подать заявку", "start()") + '</div><div class="two"><button class="quick" onclick="go(\'catalog\')">' + ico("search") + '<b>Ориентировки</b><small>Активные поиски</small></button><button class="quick" onclick="go(\'mine\')">' + ico("list") + '<b>Мои заявки</b><small>Проверка статуса</small></button></div><div class="section-title"><h2>Активные поиски</h2><button onclick="go(\'catalog\')">Все</button></div>' + (published.length ? published.slice(0, 5).map(caseCard).join("") : '<div class="empty">Сейчас нет опубликованных ориентировок</div>') + '<div class="notice"><strong>' + ico("shield") + " Сначала — заявление в милицию</strong>Без зарегистрированного заявления SOB.KG не принимает обращение на розыск. Экстренный номер милиции — " + esc(HOTLINE) + ".</div>";
+  return '<h1>Найти человека</h1><p class="sub">Подайте заявку или помогите в текущих поисках.</p><div class="hero"><h2>' + ico("plus") + ' Пропал человек?</h2><p>Соберите важные сведения — координатор проверит заявку перед публикацией.</p>' + btn("Подать заявку", "start()") + '</div><button class="rowlink" onclick="go(\'catalog\')">' + ico("pin") + ' Активные поиски <span>' + ico("next") + '</span></button><button class="rowlink" onclick="go(\'mine\')">' + ico("list") + ' Мои заявки <span>' + ico("next") + '</span></button><div class="section-title"><h2>Недавние ориентировки</h2><button onclick="go(\'catalog\')">Все</button></div>' + (published.length ? published.slice(0, 5).map(caseCard).join("") : '<div class="empty">Сейчас нет опубликованных ориентировок</div>') + '<div class="notice"><strong>' + ico("shield") + " Сначала — заявление в милицию</strong>Без зарегистрированного заявления SOB.KG не принимает обращение на розыск. Экстренный номер милиции — " + esc(HOTLINE) + ".</div>";
 }
 
 // --- Вход и профиль ---------------------------------------------------------
 
 function login() {
   const signup = authMode === "signup";
-  return '<div class="rolebox"><div class="brand">izde<span>.</span></div><h1>' + (signup ? "Регистрация" : "Вход") + '</h1><p class="muted">' + (afterLogin ? "Чтобы подать заявку и следить за её статусом, войдите в аккаунт." : "Войдите, чтобы подавать заявки и следить за их статусом.") + '</p></div><form id="authForm" onsubmit="doAuth(event)"><label class="field" for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required><label class="field" for="password">Пароль</label><input id="password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required>' + (signup ? '<p class="muted">Не меньше 6 символов.</p>' : "") + '<div id="formError" class="error"></div><div class="actions"><button class="btn" type="submit">' + (signup ? "Зарегистрироваться" : "Войти") + '</button></div></form><button class="link" style="margin-top:18px" onclick="authMode=\'' + (signup ? "signin" : "signup") + '\';render()">' + (signup ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться") + "</button>";
+  const lead = signup ? "Создайте аккаунт, чтобы подать заявку." : afterLogin ? "Войдите, чтобы отправлять заявки и следить за поисками." : "Войдите, чтобы отправлять заявки и следить за поисками.";
+  return '<div class="authhead">' + logo("big") + "<h1>" + (signup ? "Регистрация" : "С возвращением") + '</h1><p class="sub">' + lead + '</p></div><form id="authForm" onsubmit="doAuth(event)">'
+    + (signup ? '<label class="field" for="su-name">Имя и фамилия</label><input id="su-name" maxlength="100" autocomplete="name" placeholder="Введите имя и фамилию" required><label class="field" for="su-phone">Номер телефона</label><input id="su-phone" ' + phoneAttrs + ' value="+996 " required>' : "")
+    + '<label class="field" for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required><label class="field" for="password">Пароль</label><input id="password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" placeholder="' + (signup ? "Не менее 6 символов" : "Введите пароль") + '" required>'
+    + (signup ? '<label class="check"><input type="checkbox" required> Согласен(на) с условиями использования и обработкой данных</label>' : "")
+    + '<div id="formError" class="error"></div><div class="actions"><button class="btn ' + (signup ? "" : "secondary") + '" type="submit">' + (signup ? "Зарегистрироваться" : "Войти") + '</button></div></form><button class="link center" onclick="authMode=\'' + (signup ? "signin" : "signup") + '\';render()">' + (signup ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться") + "</button>"
+    + (signup ? "" : '<div class="hint">' + ico("lock") + " Координаторы входят в выданный им аккаунт.</div>");
 }
 
 async function doAuth(e) {
   e.preventDefault();
   if (busy) return;
   const email = $("#email").value.trim(), password = $("#password").value;
+  const signupName = $("#su-name")?.value.trim() || "", signupPhone = phoneValue($("#su-phone")?.value);
+  if (authMode === "signup" && !PHONE_RE.test(signupPhone)) { $("#formError").textContent = PHONE_HINT + "."; return; }
   setBusy(true, authMode === "signup" ? "Регистрируем…" : "Входим…");
   try {
     const res = authMode === "signup" ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
@@ -366,6 +402,9 @@ async function doAuth(e) {
       return;
     }
     session = res.data.session;
+    const wasSignup = authMode === "signup";
+    authMode = "signin"; // после выхода снова откроется форма входа, а не регистрации
+    if (wasSignup) await q(sb.from("profiles").update({ full_name: signupName || null, phone: signupPhone || null }).eq("id", uid())).catch(() => {});
     await loadProfile();
     setBusy(false);
     const target = afterLogin || (isCoord() ? "#/dashboard" : "#/home");
@@ -381,22 +420,35 @@ async function logout() {
   setBusy(true, "Выходим…");
   await sb.auth.signOut().catch(() => {});
   setBusy(false);
-  session = null; profile = null; cases = []; draft = null; saveDraft();
+  session = null; profile = null; cases = []; draft = null; profileEditing = false; authMode = "signin"; saveDraft();
   go("home");
 }
 
 function profilePage() {
   if (!session) return login();
-  return '<div class="rolebox"><div class="brand">izde<span>.</span></div><h1>Профиль</h1><p class="muted">' + esc(session.user.email) + "</p>" + (isCoord() ? '<span class="badge green">Координатор</span>' : '<span class="badge gray">Заявитель</span>') + '</div><form onsubmit="saveProfile(event)"><label class="field" for="p-name">Ваше имя</label><input id="p-name" value="' + esc(profile?.full_name) + '" placeholder="Фамилия Имя"><label class="field" for="p-phone">Телефон</label><input id="p-phone" type="tel" value="' + esc(profile?.phone) + '" placeholder="+996 555 000 000"><div class="actions"><button class="btn outline">Сохранить</button></div></form><hr class="divider">' + btn(ico("logout") + " Выйти", "logout()", "outline") + (DEMO ? '<p class="muted" style="margin-top:18px">Это учебный прототип. Не вводите настоящие сведения о людях, номера телефонов или фотографии.</p>' : "");
+  const coord = isCoord();
+  const card = '<div class="card profilecard"><div class="avatar round">' + ico("user") + '</div><div class="copy"><h2>' + esc(profile?.full_name || (coord ? "Координатор" : "Без имени")) + '</h2><p class="muted">' + esc(profile?.phone || session.user.email) + "</p>" + (coord ? '<span class="badge navy">Координатор · рабочий доступ</span>' : '<span class="badge gray">Пользователь</span>') + "</div></div>";
+  // Д-02, Д-04: сначала просмотр; «Редактировать» открывает поля, после сохранения снова просмотр.
+  const data = profileEditing
+    ? '<form class="card" onsubmit="saveProfile(event)" novalidate><label class="field" for="p-name">Имя и фамилия</label><input id="p-name" maxlength="100" value="' + esc(profile?.full_name) + '" placeholder="Фамилия Имя"><label class="field" for="p-phone">Телефон</label><input id="p-phone" ' + phoneAttrs + ' value="' + esc(profile?.phone || "+996 ") + '"><div id="phoneError" class="error"></div><div class="actions"><button type="button" class="btn outline" onclick="profileEditing=false;render()">Отмена</button><button class="btn secondary">Сохранить</button></div></form>'
+    : '<div class="card"><div class="summary"><div><dt>Имя и фамилия</dt><dd>' + esc(profile?.full_name || "Не указано") + "</dd></div><div><dt>Телефон</dt><dd>" + esc(profile?.phone || "Не указан") + "</dd></div><div><dt>E-mail</dt><dd>" + esc(session.user.email) + '</dd></div></div><div class="actions">' + btn(ico("edit") + " Редактировать", "profileEditing=true;render()", "outline") + "</div></div>";
+  return "<h1>Профиль</h1>" + card + "<h2>Личные данные</h2>" + data + (coord ? '<div class="hint">' + ico("lock") + " Координатор · рабочий доступ. Заявки и сообщения очевидцев — во вкладках «Входящие» и «Поиски».</div>" : "") + '<div class="spacer"></div>' + btn(ico("logout") + " Выйти из аккаунта", "logout()", "outline") + (DEMO ? '<p class="muted" style="margin-top:18px">Это учебный прототип. Не вводите настоящие сведения о людях, номера телефонов или фотографии.</p>' : "");
 }
 
 async function saveProfile(e) {
   e.preventDefault();
+  if (busy) return;
+  const phone = phoneValue($("#p-phone").value);
+  if (!phoneOk(phone)) { $("#phoneError").textContent = PHONE_HINT; $("#p-phone").focus(); return; }
+  setBusy(true);
   try {
-    await q(sb.from("profiles").update({ full_name: $("#p-name").value.trim() || null, phone: $("#p-phone").value.trim() || null }).eq("id", uid()));
+    await q(sb.from("profiles").update({ full_name: $("#p-name").value.trim() || null, phone: phone || null }).eq("id", uid()));
     await loadProfile();
+    profileEditing = false;
     toast("Профиль сохранён");
   } catch (err) { toast(errText(err)); }
+  setBusy(false);
+  render();
 }
 
 // --- Подача заявки ------------------------------------------------------------
@@ -410,7 +462,7 @@ function start(navigate = true) {
 
 function rules() {
   const privacy = cfg.privacyUrl ? '<p><a href="' + esc(cfg.privacyUrl) + '" target="_blank" rel="noopener noreferrer">Как обрабатываются персональные данные</a></p>' : "";
-  return '<button class="link" onclick="go(\'home\')">' + ico("arrow") + ' Назад</button><h1 style="margin-top:17px">Перед подачей заявки</h1><div class="notice warning"><strong>' + ico("shield") + " Обязательное условие</strong>Заявление о розыске должно быть зарегистрировано в милиции. Без номера ЕРПП и данных следователя обращение не принимается.</div><h2>Подготовьте</h2><div class=\"card stack\"><div class=\"row\">" + ico("check") + ' Номер регистрации ЕРПП</div><div class="row">' + ico("check") + ' Ф.И.О. и телефон следователя</div><div class="row">' + ico("check") + ' 2–3 фотографии</div></div><h2>Правила SOB.KG</h2><div class="card"><p>Право на публикацию ориентировки остаётся за организацией.</p><p>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</p><p>При нарушении условий организация может остановить поиск. После завершения поиска ориентировка снимается с публикации в IZDE.</p></div>' + privacy + '<label class="check"><input type="checkbox" ' + (draft.police_report_confirmed ? "checked" : "") + ' onchange="draft.police_report_confirmed=this.checked;updateRule()">Заявление зарегистрировано в милиции</label><label class="check"><input type="checkbox" ' + (draft.rules_accepted ? "checked" : "") + ' onchange="draft.rules_accepted=this.checked;updateRule()">Я ознакомился(ась) с правилами</label><button id="ruleNext" class="btn" ' + (draft.police_report_confirmed && draft.rules_accepted ? "" : "disabled") + " onclick=\"step=0;saveDraft();go('form')\">Продолжить</button>";
+  return '<button class="link" onclick="go(\'home\')">' + ico("arrow") + ' Назад</button><h1 style="margin-top:17px">Перед подачей заявки</h1><div class="notice warning"><strong>' + ico("shield") + " Обязательное условие</strong>Заявление о розыске должно быть зарегистрировано в милиции. Без номера ЕРПП и данных следователя обращение не принимается.</div><h2>Подготовьте</h2><div class=\"card stack\"><div class=\"row\">" + ico("check") + ' Номер регистрации ЕРПП</div><div class="row">' + ico("check") + ' Ф.И.О. и телефон следователя</div><div class="row">' + ico("check") + ' 2–3 фотографии</div></div><h2>Правила SOB.KG</h2><div class="card"><p>Право на публикацию ориентировки остаётся за организацией.</p><p>Запрещено обещать вознаграждение, вносить изменения в ориентировку, накладывать её на сторонние тексты или видео и публиковать без согласования.</p><p>При нарушении условий организация может остановить поиск. После завершения поиска ориентировка снимается с публикации в Polaris.</p></div>' + privacy + '<label class="check"><input type="checkbox" ' + (draft.police_report_confirmed ? "checked" : "") + ' onchange="draft.police_report_confirmed=this.checked;updateRule()">Заявление зарегистрировано в милиции</label><label class="check"><input type="checkbox" ' + (draft.rules_accepted ? "checked" : "") + ' onchange="draft.rules_accepted=this.checked;updateRule()">Я ознакомился(ась) с правилами</label><button id="ruleNext" class="btn" ' + (draft.police_report_confirmed && draft.rules_accepted ? "" : "disabled") + " onclick=\"step=0;saveDraft();go('form')\">Продолжить</button>";
 }
 function updateRule() { $("#ruleNext").disabled = !(draft.police_report_confirmed && draft.rules_accepted); saveDraft(); }
 
@@ -420,11 +472,13 @@ function field(f, obj) {
   if (t === "time") v = fmtTime(v);
   const optional = OPTIONAL_FIELDS.has(k);
   const attr = 'id="f-' + k + '" name="' + k + '"' + (optional ? "" : " required");
-  const extra = k === "birth_year" ? 'min="1900" max="' + thisYear() + '" step="1"' : t === "date" ? 'max="' + todayISO() + '"' : t === "tel" ? 'pattern="[0-9+\\(\\) \\-]{7,20}" title="Номер телефона, например +996 555 000 000"' : "";
+  if (t === "tel" && !v) v = "+996 ";
+  const maxlen = /_name$/.test(k) ? 150 : t === "textarea" ? 1000 : 200;
+  const extra = k === "birth_year" ? 'min="1900" max="' + thisYear() + '" step="1"' : t === "date" ? 'max="' + todayISO() + '"' : t === "tel" ? phoneAttrs.replace('type="tel" ', "") : 'maxlength="' + maxlen + '"';
   const input = t === "select"
     ? "<select " + attr + '><option value="">Выберите вариант</option>' + h.map(o => "<option " + (v === o ? "selected" : "") + ">" + esc(o) + "</option>").join("") + "</select>"
     : t === "textarea"
-      ? "<textarea " + attr + ' placeholder="' + esc(h) + '">' + esc(v) + "</textarea>"
+      ? "<textarea " + attr + ' maxlength="' + maxlen + '" placeholder="' + esc(h) + '">' + esc(v) + "</textarea>"
       : "<input " + attr + ' type="' + t + '" value="' + esc(v) + '" placeholder="' + esc(h || "") + '" ' + extra + ">";
   return '<label class="field" for="f-' + k + '">' + l + (optional ? "" : " *") + "</label>" + input;
 }
@@ -509,21 +563,28 @@ function refreshCatalog() { const qy = catalogQuery.toLowerCase(); $("#results")
 function dashboard() {
   const name = profile?.full_name ? ", " + esc(profile.full_name.split(" ")[0]) : "";
   const open = cases.filter(c => ["new", "in_review", "needs_info"].includes(c.status)).length;
-  return "<h1>Добрый день" + name + '!</h1><p class="sub">Панель координатора · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "list"], ["На проверке", "in_review", "clock"], ["Опубликованные", "published", "search"], ["Завершены", "closed", "check"]].map(([l, s, i]) => '<button class="stat" style="text-align:left" onclick="filters.status=\'' + s + "';go('applications')\">" + ico(i) + "<b>" + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + "</div>" + sightingsNotice() + '<div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
+  return '<div class="hint">' + ico("lock") + ' Координатор · рабочий доступ</div><h1>Рабочая панель' + name + '</h1><p class="sub">Обращения и поиски, требующие внимания · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "inboxTab='new';go('applications')"], ["На проверке", "in_review", "inboxTab='in_review';go('applications')"], ["Активные поиски", "published", "baseTab='active';go('database')"], ["Нужны уточнения", "needs_info", "inboxTab='needs_info';go('applications')"]].map(([l, s, action]) => '<button class="stat' + (s === "new" || s === "needs_info" ? " hot" : "") + '" onclick="' + action + '"><b>' + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + "</div>" + sightingsNotice() + '<div class="section-title"><h2>Новые обращения</h2><button onclick="inboxTab=\'new\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
 }
 function filterOptions(k, opts, labels = {}) {
   return '<select aria-label="' + k + '" onchange="filters.' + k + '=this.value;refreshList()">' + opts.map(x => '<option value="' + esc(x) + '" ' + (filters[k] === x ? "selected" : "") + ">" + esc(labels[x] || x) + "</option>").join("") + "</select>";
 }
+const INBOX_TABS = [["new", "Новые"], ["in_review", "Проверка"], ["needs_info", "Уточнить"]];
+const BASE_TABS = [["all", "Все"], ["active", "Активные"], ["done", "Завершены"]];
 function filtered() {
   const qy = filters.q.toLowerCase();
-  return cases.filter(c => (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)) && (filters.cat === "Все" || cat(c) === filters.cat) && (filters.status === "Все" || c.status === filters.status) && (filters.health === "Все" || c.health === filters.health) && (!filters.repeat || c.possible_match) && (!filters.quick || c.kind === "quick"));
+  const inTab = c => page === "applications" ? c.status === inboxTab
+    : baseTab === "active" ? c.status === "published" : baseTab === "done" ? ["closed", "rejected"].includes(c.status) : true;
+  return cases.filter(c => inTab(c) && (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)));
+}
+function tabs(list, current, setter) {
+  return '<div class="tabs" role="tablist">' + list.map(([k, l]) => '<button role="tab" aria-selected="' + (k === current) + '" class="' + (k === current ? "on" : "") + '" onclick="' + setter + "='" + k + "';render()\">" + l + (page === "applications" ? " · " + cases.filter(c => c.status === k).length : "") + "</button>").join("") + "</div>";
 }
 function listHTML() { const a = filtered(); return '<p class="muted">Найдено: ' + a.length + "</p>" + (a.length ? a.map(caseCard).join("") : '<div class="empty">Ничего не найдено</div>'); }
 function refreshList() { $("#results").innerHTML = listHTML(); }
-function applications() { return listing("Заявки"); }
-function database() { return listing("База поисковых случаев"); }
-function listing(title) {
-  return "<h1>" + title + '</h1><p class="sub">Поиск и фильтрация заявок</p><div class="filters"><input aria-label="Поиск" placeholder="Поиск по имени, номеру или ЕРПП" value="' + esc(filters.q) + '" oninput="filters.q=this.value;refreshList()"><div class="two"><div><label class="field">Возраст</label>' + filterOptions("cat", ["Все", ...categories]) + '</div><div><label class="field">Статус</label>' + filterOptions("status", ["Все", ...Object.keys(STATUS)], STATUS) + '</div></div><label class="field">Особенности здоровья</label>' + filterOptions("health", ["Все", ...healthOptions]) + '<label class="check"><input type="checkbox" ' + (filters.repeat ? "checked" : "") + ' onchange="filters.repeat=this.checked;refreshList()"> Только повторные случаи</label><label class="check"><input type="checkbox" ' + (filters.quick ? "checked" : "") + ' onchange="filters.quick=this.checked;refreshList()"> Только быстрые заявки (анкета не дополнена)</label><button class="btn outline small" onclick="filters={q:\'\',cat:\'Все\',status:\'Все\',health:\'Все\',repeat:false,quick:false};render()">Сбросить фильтры</button></div><div id="results">' + listHTML() + "</div>";
+function applications() { return listing("Входящие заявки", "Новые обращения и заявки на проверке.", tabs(INBOX_TABS, inboxTab, "inboxTab")); }
+function database() { return listing("База поисковых случаев", "Все проверенные ориентировки и завершённые поиски.", tabs(BASE_TABS, baseTab, "baseTab")); }
+function listing(title, sub, tabsHTML) {
+  return "<h1>" + title + '</h1><p class="sub">' + sub + '</p><div class="filters"><input aria-label="Поиск" type="search" placeholder="Имя, номер заявки или ЕРПП" value="' + esc(filters.q) + '" oninput="filters.q=this.value;refreshList()">' + tabsHTML + '</div><div id="results">' + listHTML() + "</div>";
 }
 
 // --- Карточка заявки ----------------------------------------------------------
