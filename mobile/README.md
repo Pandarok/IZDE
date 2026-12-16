@@ -65,5 +65,6 @@ npx expo lint
 npx eas-cli@latest build -p android --profile preview
 ```
 
-Понадобится бесплатный аккаунт expo.dev. Папки `ios/` и `android/` генерируются
+Понадобится бесплатный аккаунт expo.dev. Адрес сайта для ссылок «Поделиться» в APK
+задан в `eas.json` (`EXPO_PUBLIC_WEBSITE_URL`): он должен совпадать с адресом сайта на Netlify. Папки `ios/` и `android/` генерируются
 автоматически — настройки меняются в `app.json`.

@@ -1,9 +1,19 @@
 {
+  "cli": {
+    "appVersionSource": "remote"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_WEBSITE_URL": "https://izde-pilot.netlify.app/"
+      }
     },
-    "production": {}
+    "production": {
+      "autoIncrement": true
+    }
   }
 }

@@ -19,7 +19,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "kg.izde.app"
+      "package": "kg.izde.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "output": "single",
@@ -42,7 +46,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Доступ к фото нужен, чтобы приложить снимки пропавшего к заявке.",
-          "cameraPermission": "Камера нужна, чтобы сфотографировать снимок пропавшего для заявки."
+          "cameraPermission": "Камера нужна, чтобы сфотографировать снимок пропавшего для заявки.",
+          "microphonePermission": false
         }
       ]
     ],
