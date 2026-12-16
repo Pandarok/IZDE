@@ -3,7 +3,9 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Button, CaseCard, Empty, H1, H2, Loading, Notice, Screen, Sub } from '@/components/ui';
+import { Button, CaseCard, Empty, H1, H2, LinkButton, Loading, Notice, Screen, Sub } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { useDraft } from '@/lib/draft';
 import { config } from '@/config';
 import { fetchPublished } from '@/lib/cases';
 import { resolvePhotos } from '@/lib/photos';
@@ -12,6 +14,9 @@ import { colors } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 export default function HomeScreen() {
+  const { account } = useAuth();
+  const { draft } = useDraft();
+  const started = draft.step > 0 || Object.keys(draft.values).length > 0 || draft.photoPaths.length > 0;
   const load = useCallback(async () => {
     const list = await fetchPublished();
     await resolvePhotos(list.map(c => c.photo_paths[0]));
@@ -29,12 +34,12 @@ export default function HomeScreen() {
           <Icon name="plus" color={colors.white} />
           <Text style={s.heroTitle}>{tr('Пропал человек?')}</Text>
         </View>
-        <Text style={s.heroText}>{tr('Соберите важные сведения — координатор проверит заявку перед публикацией.')}</Text>
+        <Text style={s.heroText}>{tr('Без регистрации: ответьте на вопросы по одному. Координатор проверит заявку и свяжется с вами.')}</Text>
         <Button title={tr('Подать заявку')} onPress={() => router.push('/new/rules')} />
       </View>
 
+      {started ? <RowLink icon="doc" title={tr('Продолжить заполнение заявки')} onPress={() => router.push('/new/rules')} /> : null}
       <RowLink icon="pin" title={tr('Активные поиски')} onPress={() => router.navigate('/catalog')} />
-      <RowLink icon="list" title={tr('Мои заявки')} onPress={() => router.navigate('/mine')} />
 
       <View style={s.sectionTitle}>
         <H2>{tr('Недавние ориентировки')}</H2>
@@ -47,6 +52,7 @@ export default function HomeScreen() {
       <Notice title={tr('Сначала — заявление в милицию')} icon="shield">
         {tr('Без зарегистрированного заявления SOB.KG не принимает обращение на розыск. Экстренный номер милиции — {hotline}.', { hotline: config.hotline })}
       </Notice>
+      {!account ? <LinkButton title={tr('Вход для координаторов')} onPress={() => router.push('/login')} style={{ alignSelf: 'center', marginTop: 8 }} /> : null}
     </Screen>
   );
 }

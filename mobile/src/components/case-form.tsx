@@ -1,4 +1,4 @@
-// Подробная анкета из 7 шагов. Два режима:
+// Анкета заявителя: один вопрос — один экран (пожелание организации). Два режима:
 //   new      — новая заявка (черновик в корне приложения);
 //   complete — дополнение своей быстрой заявки (свой черновик, отправка через complete_case).
 
@@ -9,17 +9,17 @@ import { StyleSheet, Text, View } from 'react-native';
 import { CheckRow, ErrorText, FormField } from '@/components/fields';
 import { PhotoPicker, forgetPhoto, usePhotoUpload } from '@/components/photo-picker';
 import { useToast } from '@/components/toast';
-import { Button, Card, H1, LinkButton, Muted, Photo, Screen, Sub, Summary } from '@/components/ui';
+import { Button, Card, H1, LinkButton, Muted, Notice, Photo, Screen, Sub, Summary } from '@/components/ui';
 import { config } from '@/config';
-import { ALL_FIELDS, DEMO_VALUES, PHOTO_STEP, STEPS, completeCase, submitCase } from '@/lib/cases';
+import { ALL_FIELDS, DEMO_VALUES, QUESTIONS, completeCase, fieldText, submitCase } from '@/lib/cases';
 import { useDraft } from '@/lib/draft';
-import { fmtDate, todayISO } from '@/lib/format';
+import { fmtDate, fmtTime, todayISO } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 import { errText } from '@/lib/supabase';
-import { PHOTOS_ERROR_KEY, hasErrors, validateStep } from '@/lib/validate';
+import { PHOTOS_ERROR_KEY, hasErrors, validateQuestion } from '@/lib/validate';
 import { colors } from '@/theme';
 
-const REVIEW = STEPS.length; // после шага 7 — проверка перед отправкой
+const REVIEW = QUESTIONS.length; // после последнего вопроса — проверка перед отправкой
 
 type Props = { userId: string; mode: 'new' } | { userId: string; mode: 'complete'; caseId: string };
 
@@ -34,7 +34,7 @@ export function CaseForm(props: Props) {
     setErrors(e => ({ ...e, [PHOTOS_ERROR_KEY]: '' }));
   });
 
-  const step = draft.step;
+  const step = Math.min(draft.step, REVIEW);
   const setValue = (key: string, v: string) => {
     update(d => ({ values: { ...d.values, [key]: v } }));
     if (errors[key]) setErrors(e => ({ ...e, [key]: '' }));
@@ -45,10 +45,9 @@ export function CaseForm(props: Props) {
   };
 
   const next = () => {
-    const errs = validateStep(step, draft.values, draft.photoPaths.length);
+    const errs = validateQuestion(step, draft.values, draft.photoPaths.length, draft.consent);
     setErrors(errs);
     if (hasErrors(errs)) return;
-    if (step === STEPS.length - 1 && !draft.consent) return setErrors({ consent: tr('Нужно согласие на публикацию') });
     goTo(step + 1);
   };
   const back = () => (step === 0 ? router.back() : goTo(step - 1));
@@ -60,13 +59,13 @@ export function CaseForm(props: Props) {
 
   const fillDemo = async () => {
     const values: Record<string, string> = { ...draft.values };
-    for (const f of STEPS[step].fields) {
+    for (const f of QUESTIONS[step].fields) {
       if (mode === 'complete' && values[f.key]) continue; // известное из быстрой заявки не трогаем
       values[f.key] = f.kind === 'date' ? todayISO() : DEMO_VALUES[f.key] ?? '';
     }
-    update({ values, ...(step === STEPS.length - 1 ? { consent: true } : {}) });
+    update({ values, ...(QUESTIONS[step].consent ? { consent: true } : {}) });
     setErrors({});
-    if (step === PHOTO_STEP && draft.photoPaths.length < 2) await photos.add('demo', 2 - draft.photoPaths.length);
+    if (QUESTIONS[step].photos && draft.photoPaths.length < 2) await photos.add('demo', 2 - draft.photoPaths.length);
   };
 
   const submit = async () => {
@@ -76,12 +75,11 @@ export function CaseForm(props: Props) {
         await completeCase(props.caseId, draft.values, draft.photoPaths);
         clear();
         toast(tr('Анкета дополнена. Координатор проверит её.'));
-        // Назад к странице заявки (она обновится сама), а если её нет в истории — открыть.
         router.dismissTo({ pathname: '/case/[id]', params: { id: props.caseId } });
       } else {
         const created = await submitCase(draft.values, draft.photoPaths);
         reset();
-        router.replace({ pathname: '/new/success', params: { id: created.id, code: created.code } });
+        router.replace({ pathname: '/new/success', params: { code: created.code } });
       }
     } catch (e) {
       toast(errText(e));
@@ -90,53 +88,61 @@ export function CaseForm(props: Props) {
   };
 
   if (step >= REVIEW) {
-    const rows: [string, string][] = ALL_FIELDS.map(f => [f.label, f.kind === 'date' ? fmtDate(draft.values[f.key]) : draft.values[f.key] ?? '']);
+    const rows: [string, string][] = ALL_FIELDS.map(f => [f.label, fieldText(f, draft.values[f.key], { date: fmtDate, time: fmtTime })]);
     return (
       <Screen key="review">
-        <LinkButton title={tr('‹ Назад')} onPress={() => goTo(STEPS.length - 1)} />
+        <LinkButton title={tr('‹ Назад')} onPress={() => goTo(REVIEW - 1)} />
         <H1>{tr('Проверьте заявку')}</H1>
-        <Sub>{tr('После отправки изменить данные сможет только координатор. Если нужно что-то исправить, вы сможете отправить запрос.')}</Sub>
+        <Sub>{tr('Если всё верно, нажмите «Подать заявку». Исправить ответ можно кнопкой «Назад».')}</Sub>
         <Card>
           <Summary rows={[...rows, [tr('Согласие на публикацию'), draft.consent ? tr('Да') : tr('Нет')]]} />
           <View style={s.grid}>
             {draft.photoPaths.map(p => <Photo key={p} path={p} style={s.photo} />)}
           </View>
         </Card>
-        <Button title={mode === 'complete' ? tr('Отправить анкету') : tr('Отправить на проверку')} loading={submitting} onPress={submit} />
+        <Button title={mode === 'complete' ? tr('Отправить анкету') : tr('Подать заявку')} loading={submitting} onPress={submit} />
       </Screen>
     );
   }
 
-  const def = STEPS[step];
+  const q = QUESTIONS[step];
+  const optionalOnly = q.fields.length > 0 && q.fields.every(f => f.optional);
   return (
-    <Screen key={'step' + step}>
+    <Screen key={'q' + step}>
       <View style={s.topRow}>
         <LinkButton title={tr('‹ Назад')} onPress={back} />
-        <Muted>{tr('Шаг {n} из {total}', { n: step + 1, total: STEPS.length })}</Muted>
+        <Muted>{tr('Вопрос {n} из {total}', { n: step + 1, total: QUESTIONS.length })}</Muted>
       </View>
       <View style={s.progress}>
-        {STEPS.map((_, i) => <View key={i} style={[s.bar, i <= step && { backgroundColor: colors.accent }]} />)}
+        <View style={[s.progressFill, { width: `${((step + 1) / QUESTIONS.length) * 100}%` }]} />
       </View>
-      <H1>{tr(def.title)}</H1>
-      <Sub>{tr(def.sub)}</Sub>
+      <H1>{tr(q.title)}</H1>
+      {q.hint ? <Sub>{tr(q.hint)}</Sub> : null}
 
-      {def.fields.map(f => (
-        <FormField key={f.key} def={f} value={draft.values[f.key] ?? ''} onChange={v => setValue(f.key, v)} error={errors[f.key]} />
-      ))}
+      <View style={{ gap: 4 }}>
+        {q.fields.map(f => (
+          <FormField key={f.key} def={f} value={draft.values[f.key] ?? ''} onChange={v => setValue(f.key, v)} error={errors[f.key]} big />
+        ))}
+      </View>
 
-      {step === PHOTO_STEP ? (
-        <PhotoPicker
-          paths={draft.photoPaths}
-          uploading={photos.uploading}
-          disabled={submitting}
-          onAdd={source => photos.add(source)}
-          onRemove={removePhoto}
-          error={errors[PHOTOS_ERROR_KEY]}
-          hint={tr('Портрет и фото в полный рост. Фото видят только вы и координатор, пока ориентировка не опубликована.')}
-        />
+      {q.photos ? (
+        <>
+          <Notice title={tr('Какие фото нужны')} icon="image">
+            {tr('2–3 фотографии, лучше разные и свежие. Без фильтров и масок, лицо видно прямо (не сбоку), фото не мелкое и не размытое. Хорошо, если есть фото в полный рост.')}
+          </Notice>
+          <PhotoPicker
+            paths={draft.photoPaths}
+            uploading={photos.uploading}
+            disabled={submitting}
+            onAdd={source => photos.add(source)}
+            onRemove={removePhoto}
+            error={errors[PHOTOS_ERROR_KEY]}
+            hint={tr('Фото видят только координаторы, пока ориентировка не опубликована.')}
+          />
+        </>
       ) : null}
 
-      {step === STEPS.length - 1 ? (
+      {q.consent ? (
         <>
           <CheckRow
             label={tr('Согласен(на) на все виды публикаций ориентировки. Ознакомлен(а) с правилами SOB.KG.')}
@@ -148,7 +154,12 @@ export function CaseForm(props: Props) {
       ) : null}
 
       {hasErrors(errors) ? <Text style={s.summaryError}>{tr('Проверьте отмеченные поля.')}</Text> : null}
-      <Button title={step === STEPS.length - 1 ? tr('Проверить заявку') : tr('Продолжить')} disabled={photos.uploading} onPress={next} style={{ marginTop: 22 }} />
+      <Button
+        title={step === QUESTIONS.length - 1 ? tr('Проверить заявку') : optionalOnly && q.fields.every(f => !(draft.values[f.key] ?? '').trim()) ? tr('Пропустить') : tr('Далее')}
+        disabled={photos.uploading}
+        onPress={next}
+        style={{ marginTop: 22 }}
+      />
       {config.demoMode ? <LinkButton title={tr('Заполнить учебным примером')} onPress={fillDemo} style={{ marginTop: 14 }} /> : null}
     </Screen>
   );
@@ -156,8 +167,8 @@ export function CaseForm(props: Props) {
 
 const s = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  progress: { flexDirection: 'row', gap: 4, marginVertical: 16 },
-  bar: { flex: 1, height: 5, borderRadius: 4, backgroundColor: '#dfdfda' },
+  progress: { height: 6, borderRadius: 4, backgroundColor: colors.grayBg, marginVertical: 16, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 4, backgroundColor: colors.burgundy },
   grid: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   photo: { flex: 1, aspectRatio: 3 / 4, width: undefined, height: undefined, borderRadius: 12, overflow: 'hidden' },
   summaryError: { color: colors.red, fontWeight: '600', marginTop: 14 },

@@ -53,7 +53,7 @@ export function Screen({ children, brandHeader, refreshing, onRefresh }: ScreenP
 
 function BrandHeader() {
   const { lang, setLang } = useLang();
-  const { profile } = useAuth();
+  const { profile, account } = useAuth();
   return (
     <>
       <View style={styles.header}>
@@ -72,7 +72,7 @@ function BrandHeader() {
             <Text style={styles.langText}>·</Text>
             <Text style={[styles.langText, lang === 'ky' && styles.langOn]}>KY</Text>
           </Pressable>
-          <Pressable accessibilityLabel={tr('Профиль')} style={styles.iconBtn} onPress={() => router.navigate(profile?.role === 'coordinator' ? '/coord/profile' : '/profile')}>
+          <Pressable accessibilityLabel={tr('Профиль')} style={styles.iconBtn} onPress={() => (profile?.role === 'coordinator' ? router.navigate('/coord/profile') : account ? router.navigate('/profile') : router.push('/login'))}>
             <Icon name="user" />
           </Pressable>
         </View>

@@ -49,13 +49,17 @@ tests/db/                тесты прав доступа (Python, pytest)
    - `supabase/migrations/20261216000006_belongings.sql` — поле «При себе имел(а)»
    - `supabase/migrations/20261216000007_phone_and_lengths.sql` — телефон в профиле в формате +996 и ограничение длины имён
    - `supabase/migrations/20261216000008_coordinator_requests.sql` — запрос уточнения от координатора и причина завершения поиска
+   - `supabase/migrations/20261217000009_simple_form.sql` — анкета без регистрации: адрес пропажи, особенности, дополнительные сведения, отметки о здоровье
    - `supabase/seed.sql` — учебные заявки (по желанию)
 3. **Authentication → Sign In / Providers → Email**: вход по e-mail включён по умолчанию.
    На время хакатона выключите **Confirm email**: встроенная почта Supabase отправляет
    очень мало писем и не всем адресам, поэтому подтверждение может не дойти.
    Для настоящего запуска подключите свой SMTP (Authentication → Emails → SMTP Settings)
    и включите подтверждение обратно.
-4. Зарегистрировать координатора (через приложение или **Authentication → Users → Add user**),
+   Там же включите **Allow anonymous sign-ins**: заявители подают заявку и пишут
+   «Я видел(а)» без регистрации (приложение входит анонимно). Чтобы защититься от
+   спама, позже стоит включить капчу (Authentication → Attack Protection).
+4. Создать аккаунт координатора (**Authentication → Users → Add user**),
    затем в SQL Editor:
    ```sql
    update public.profiles set role = 'coordinator'

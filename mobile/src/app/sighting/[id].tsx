@@ -1,4 +1,4 @@
-import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
@@ -19,7 +19,7 @@ import { colors } from '@/theme';
 /** «Я видел(а) этого человека»: сообщение координатору по опубликованной ориентировке. */
 export default function SightingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session, profile } = useAuth();
+  const { profile, ensureSession } = useAuth();
   const toast = useToast();
   const load = useCallback(async () => {
     const detail = await fetchCase(id, false); // только публичная ориентировка
@@ -31,7 +31,6 @@ export default function SightingScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
 
-  if (!session) return <Redirect href={{ pathname: '/login', params: { next: `/sighting/${id}` } }} />;
   if (loading) return <Screen><Loading /></Screen>;
   if (!c) return <Screen><Empty>{tr('Ориентировка не найдена или уже снята с публикации')}</Empty></Screen>;
 
@@ -45,6 +44,7 @@ export default function SightingScreen() {
     if (hasErrors(errs)) return;
     setSending(true);
     try {
+      await ensureSession(); // без регистрации: анонимный вход, как и для заявки
       await sendSighting(c.id, values);
       toast(tr('Спасибо! Сообщение передано координатору.'));
       router.back();
