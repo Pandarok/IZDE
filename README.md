@@ -6,6 +6,7 @@
 ## Что где лежит
 
 ```
+backend/                 бесплатный FastAPI AI backend, см. backend/README.md
 mobile/                  приложение для телефона (React Native + Expo), см. mobile/README.md
 web/                     сайт (HTML/CSS/JS), сейчас в нём панель координатора
 web/config.js            адрес проекта Supabase и публичный ключ
@@ -47,7 +48,9 @@ tests/db/                тесты прав доступа (Python, pytest)
    - `supabase/migrations/20261215000004_private_posters.sql` — доступ к PNG только при активной публикации
    - `supabase/migrations/20261216000005_quick_district_sightings.sql` — быстрая заявка, район и сообщения «Я видел(а)»
    - `supabase/migrations/20261216000006_case_intelligence.sql` — проверка совпадений, возобновление, статистика и зона поиска
-   - `supabase/migrations/20261216000007_case_gemini.sql` — обезличенные признаки для Gemini и лимит запросов
+   - `supabase/migrations/20261216000007_case_gemini.sql` — признаки совпадения и лимит запросов (RPC переиспользует FastAPI)
+   - `supabase/migrations/20261216000008_name_variants.sql` — нормализация вариантов имени
+   - `supabase/migrations/20261216000009_public_case_correction.sql` — запросы на исправление опубликованных заявок
    - `supabase/seed.sql` — учебные заявки (по желанию)
 3. **Authentication → Sign In / Providers → Email**: вход по e-mail включён по умолчанию.
    На время хакатона выключите **Confirm email**: встроенная почта Supabase отправляет
@@ -118,6 +121,7 @@ Netlify пересобирает сайт при каждом изменении
 | `EXPO_PUBLIC_SUPABASE_URL` | HTTPS-адрес проекта Supabase |
 | `EXPO_PUBLIC_SUPABASE_KEY` | Ключ `sb_publishable_…` |
 | `EXPO_PUBLIC_WEBSITE_URL` | Корневой HTTPS-адрес сайта |
+| `EXPO_PUBLIC_AI_API_URL` | Корневой HTTPS-адрес FastAPI (необязательно; для AI-проверки) |
 | `EXPO_PUBLIC_DEMO_MODE` | `true` для учебного проекта, `false` для приёма реальных заявок |
 | `EXPO_PUBLIC_PRIVACY_URL` | HTTPS-ссылка на правила обработки данных и порядок обращения за исправлением или удалением данных. Обязательна для сборки с реальными заявками |
 
@@ -156,41 +160,28 @@ Netlify пересобирает сайт при каждом изменении
 если они повторились хотя бы дважды. Учебные и обычные случаи рассчитываются
 отдельно.
 
-### Gemini
+### Бесплатный AI через FastAPI
 
-После подачи заявки приложение запрашивает оценку Gemini, если найдено возможное
-совпадение. На экране заявки оценку можно запросить вручную.
-Координатор также может запросить сводку статистики и подсказку по зоне поиска.
-Gemini оценивает признаки совпадения, выделяет тенденции в агрегированных числах
-и может выделить один из повторяющихся ориентиров для проверки. Радиус,
-показатели и список ориентиров рассчитываются в Supabase. Решение о возобновлении
-или публикации принимает координатор.
+В ветке AI-implementation клиент использует локальный Python backend вместо
+Gemini. Подробный запуск, настройка, модели и тесты: [backend/README.md](backend/README.md).
 
-1. Создайте ключ в [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. В проекте Supabase откройте **Edge Functions → Secrets** и добавьте
-   `GEMINI_API_KEY`. Ключ хранится на сервере. Для выбора модели можно добавить
-   `GEMINI_MODEL` (по умолчанию `gemini-3.1-flash-lite`).
-3. Выполните миграции и разверните функцию из ветки `AI-implementation` в нужном
-   проекте Supabase:
+- Поиск повторной активной заявки **до отправки** с предложением использовать
+  существующую, продолжить или запросить исправление у координатора.
+- Статистическая сводка по проверенным данным Supabase.
+- Сопоставление текста свидетельства с другими активными заявками
+  (только координатор, без автоматического подтверждения).
 
-   ```bash
-   supabase link --project-ref <id проекта>
-   supabase db push
-   supabase functions deploy case-gemini
-   ```
-
-Функция проверяет токен пользователя и запрашивает сведения в Supabase с его
-правами. Google получает только признаки сходства и агрегированные показатели.
-Имена, фотографии, телефоны, номера заявок, точные координаты и текст ориентиров
-остаются в Supabase. Лимит — 20 запросов на аккаунт за календарный час. При
-недоступности Gemini обычная проверка совпадений, статистика и расчёт радиуса
-продолжают работать.
-
-Тесты функции с имитацией Supabase и Gemini:
+Для локального запуска скопируйте backend/.env.example в backend/.env, заполните
+публичные параметры Supabase, затем из корня:
 
 ```bash
-deno test supabase/functions/case-gemini/handler_test.ts
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
+
+В mobile/.env.local укажите EXPO_PUBLIC_AI_API_URL с IP компьютера.
+Ключ платного AI-сервиса больше не нужен. Старые SQL RPC и Edge Function
+оставлены для совместимости, но изменённые клиенты Edge Function не вызывают.
 
 ## Локальная копия Supabase
 

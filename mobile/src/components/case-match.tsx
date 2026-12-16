@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useToast } from '@/components/toast';
 import { Button, Notice, P } from '@/components/ui';
+import { aiRequest, type Assessment } from '@/lib/ai';
 import { STATUS, type CaseStatus } from '@/lib/cases';
 import { fmtDate } from '@/lib/format';
 import { tr } from '@/lib/i18n';
@@ -70,8 +71,6 @@ export function CaseMatch({ id, autoAssess = false }: { id: string; autoAssess?:
   );
 }
 
-type Assessment = 'strong_match' | 'possible_match' | 'weak_match';
-
 function MatchAssessment({ caseId, targetId, autoAssess }: { caseId: string; targetId: string; autoAssess: boolean }) {
   const [loading, setLoading] = useState(false);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
@@ -87,19 +86,12 @@ function MatchAssessment({ caseId, targetId, autoAssess }: { caseId: string; tar
     setLoading(true);
     setError('');
     try {
-      const { data, error } = await supabase.functions.invoke<{ assessment: Assessment }>('case-gemini', {
-        body: { kind: 'duplicate', caseId, targetId },
-      });
-      if (error) {
-        const status = error.context?.status;
-        setError(status === 429
-          ? tr('Достигнут лимит запросов к Gemini. Повторите позже.')
-          : tr('Gemini сейчас недоступен. Данные и обычная проверка доступны.'));
-      } else if (data?.assessment) {
-        setAssessment(data.assessment);
-      }
-    } catch {
-      setError(tr('Gemini сейчас недоступен. Данные и обычная проверка доступны.'));
+      const data = await aiRequest<{ assessment: Assessment }>('/ai/analyze', { kind: 'duplicate', caseId, targetId });
+      setAssessment(data.assessment);
+    } catch (e) {
+      setError(e instanceof Error && e.message === 'analysis_limit'
+        ? tr('Достигнут лимит AI-запросов. Повторите позже.')
+        : tr('AI-проверка недоступна'));
     } finally {
       setLoading(false);
     }
@@ -111,10 +103,10 @@ function MatchAssessment({ caseId, targetId, autoAssess }: { caseId: string; tar
     void analyze();
   }, [analyze, autoAssess]);
 
-  return assessment ? <P>Gemini · {labels[assessment]}</P> : (
+  return assessment ? <P>AI · {labels[assessment]}</P> : (
     <>
       {error ? <P>{error}</P> : null}
-      <Button title={tr('Оценить совпадение с Gemini')} variant="outline" loading={loading} onPress={analyze} />
+      <Button title={tr('Оценить совпадение с AI')} variant="outline" loading={loading} onPress={analyze} />
     </>
   );
 }

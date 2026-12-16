@@ -172,7 +172,7 @@ def test_repeat_case_is_detected_for_applicant(db):
     assert match == earlier
 
 
-def test_clarification_request_only_for_own_case(db):
+def test_clarification_request_only_for_own_or_published_case(db):
     uid = db.make_user()
     db.as_user(uid)
     own = insert_case(db, case_values(uid))[0]
@@ -182,8 +182,14 @@ def test_clarification_request_only_for_own_case(db):
     # статус заявки при этом не меняется (в прототипе заявитель мог снять публикацию)
     assert db.value("select status from public.cases where id = %s", [own]) == "new"
 
-    foreign = db.case_id("IZ-0039")
+    published = db.case_id("IZ-0039")
+    foreign = db.case_id("IZ-0041")
     db.as_user(uid)
+    db.conn.execute(
+        "insert into public.clarification_requests (case_id, message) values (%s, %s)",
+        [published, "Предлагаю исправление"])
+    assert db.value("select count(*) from public.clarification_requests where case_id = %s", [published]) == 1
+    assert db.value("select count(*) from public.cases where id = %s", [published]) == 0
     with db.raises("row-level security"):
         db.conn.execute(
             "insert into public.clarification_requests (case_id, message) values (%s, %s)",

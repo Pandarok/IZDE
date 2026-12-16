@@ -88,6 +88,22 @@ function Photos({ paths }: { paths: string[] }) {
 
 function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
   const toast = useToast();
+  const { session } = useAuth();
+  const [correction, setCorrection] = useState('');
+  const [sendingCorrection, setSendingCorrection] = useState(false);
+  const suggestCorrection = async () => {
+    if (!correction.trim() || correction.trim().length > 2000) return;
+    setSendingCorrection(true);
+    try {
+      await sendClarification(c.id, correction);
+      setCorrection('');
+      toast(tr('Запрос отправлен координатору'));
+    } catch (e) {
+      toast(errText(e));
+    } finally {
+      setSendingCorrection(false);
+    }
+  };
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const share = async () => {
     const browser = Platform.OS === 'web';
@@ -136,6 +152,15 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
         <Summary rows={rows(c, PUBLIC_FIELDS)} />
         <Photos paths={c.photo_paths} />
       </Card>
+      {session ? (
+        <Card>
+          <H2>{tr('Предложить исправление')}</H2>
+          <P>{tr('Запрос увидит координатор. Сама ориентировка не изменится.')}</P>
+          <TextField label={tr('Что нужно исправить или добавить?')} value={correction} onChange={setCorrection} multiline />
+          <Button title={tr('Отправить координатору')} variant="outline" loading={sendingCorrection}
+            disabled={!correction.trim() || correction.trim().length > 2000} onPress={suggestCorrection} />
+        </Card>
+      ) : null}
       {config.demoMode || c.is_demo ? <Muted>{tr('Учебное объявление. Не распространяйте как реальный розыск.')}</Muted> : null}
     </>
   );

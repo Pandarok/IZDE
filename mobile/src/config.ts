@@ -7,6 +7,8 @@
 //   EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
 //   EXPO_PUBLIC_DEMO_MODE=false
 export const config = {
+  // FastAPI URL; set EXPO_PUBLIC_AI_API_URL in .env.local.
+  aiApiUrl: process.env.EXPO_PUBLIC_AI_API_URL || "",
   websiteUrl: process.env.EXPO_PUBLIC_WEBSITE_URL || '',
   privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL || '',
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://qtmsilgobxsrrqbwhhqw.supabase.co',

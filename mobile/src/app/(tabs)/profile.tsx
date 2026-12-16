@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { AIStatistics } from '@/components/ai-statistics';
 import { TextField } from '@/components/fields';
 import { useToast } from '@/components/toast';
 import { Badge, Button, H1, Muted, Notice, Screen, Sub } from '@/components/ui';
@@ -57,6 +58,7 @@ function ProfileForm({ userId, email, profile }: { userId: string; email: string
       {coordinator ? (
         <Notice title={tr('Панель координатора')}>{tr('Проверка заявок и публикация ориентировок пока доступны в веб-версии IZDE.')}</Notice>
       ) : null}
+      {coordinator ? <AIStatistics /> : null}
       <TextField label={tr('Ваше имя')} value={name} onChange={setName} placeholder={tr('Фамилия Имя')} autoComplete="name" />
       <TextField label={tr('Телефон')} value={phone} onChange={setPhone} placeholder="+996 555 000 000" keyboardType="phone-pad" autoComplete="tel" />
       <Button title={tr('Сохранить')} variant="outline" loading={saving} onPress={save} style={{ marginTop: 18 }} />

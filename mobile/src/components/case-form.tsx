@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { DuplicateNotice, useDuplicateCheck } from '@/components/duplicate-check';
 import { CheckRow, ErrorText, FormField } from '@/components/fields';
 import { PhotoPicker, forgetPhoto, usePhotoUpload } from '@/components/photo-picker';
 import { useToast } from '@/components/toast';
@@ -27,6 +28,7 @@ export function CaseForm(props: Props) {
   const { userId, mode } = props;
   const { draft, update, reset, clear } = useDraft();
   const toast = useToast();
+  const duplicate = useDuplicateCheck();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const photos = usePhotoUpload(userId, draft.photoPaths, added => {
@@ -44,11 +46,12 @@ export function CaseForm(props: Props) {
     update({ step: n });
   };
 
-  const next = () => {
+  const next = async () => {
     const errs = validateStep(step, draft.values, draft.photoPaths.length);
     setErrors(errs);
     if (hasErrors(errs)) return;
     if (step === STEPS.length - 1 && !draft.consent) return setErrors({ consent: tr('Нужно согласие на публикацию') });
+    if (mode === 'new' && step === 2 && !await duplicate.check(draft.values, false)) return;
     goTo(step + 1);
   };
   const back = () => (step === 0 ? router.back() : goTo(step - 1));
@@ -147,8 +150,14 @@ export function CaseForm(props: Props) {
         </>
       ) : null}
 
+      {mode === 'new' && step === 2 ? (
+        <DuplicateNotice result={duplicate.forDraft(draft.values, false)} onReuse={id => {
+          reset();
+          router.replace({ pathname: '/case/[id]', params: { id } });
+        }} />
+      ) : null}
       {hasErrors(errors) ? <Text style={s.summaryError}>{tr('Проверьте отмеченные поля.')}</Text> : null}
-      <Button title={step === STEPS.length - 1 ? tr('Проверить заявку') : tr('Продолжить')} disabled={photos.uploading} onPress={next} style={{ marginTop: 22 }} />
+      <Button title={mode === 'new' && step === 2 && duplicate.forDraft(draft.values, false)?.matches.length ? tr('Нет, продолжить новую заявку') : step === STEPS.length - 1 ? tr('Проверить заявку') : tr('Продолжить')} loading={duplicate.checking} disabled={photos.uploading || duplicate.checking} onPress={next} style={{ marginTop: 22 }} />
       {config.demoMode ? <LinkButton title={tr('Заполнить учебным примером')} onPress={fillDemo} style={{ marginTop: 14 }} /> : null}
     </Screen>
   );

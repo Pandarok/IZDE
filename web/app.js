@@ -342,7 +342,7 @@ function render() {
     const key = current.id + "/" + currentMatch.id;
     if (lastAutomaticAssessment !== key) {
       lastAutomaticAssessment = key;
-      askGemini("duplicate");
+      askAI("duplicate");
     }
   }
 }
@@ -579,7 +579,7 @@ function coordinatorDetail(c) {
   const open = currentRequests.filter(r => !r.resolved_at);
   const quickNote = c.kind === "quick" ? '<div class="notice warning"><strong>Быстрая заявка</strong>Заявитель ещё не дополнил подробную анкету: нет данных заявления, примет и фото. Свяжитесь с ним по телефону ' + esc(c.applicant_phone) + '. Опубликовать ориентировку можно после дополнения.</div>' : "";
   return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.missing_date) + ")" : "") + "</div>"
-    + (currentMatch ? geminiPanel("duplicate") : "") + reopenReviewHTML() + searchAreaHTML(c)
+    + (currentMatch ? aiPanel("duplicate") : "") + reopenReviewHTML() + searchAreaHTML(c)
     + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
     + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>"
     + sightingsHTML() + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
@@ -608,7 +608,7 @@ function applicantMatchHTML() {
     + (currentMatch.can_reopen
       ? '<p>Если это тот же человек и он снова пропал, попросите координатора возобновить поиск.</p>'
         + btn("Запросить возобновление", "requestReopen()", "outline")
-      : "") + geminiPanel("duplicate") + "</div>";
+      : "") + aiPanel("duplicate") + "</div>";
 }
 
 function reopenQueueHTML() {
@@ -657,7 +657,7 @@ function statisticsHTML() {
     + statsList(s.months.map(r => [r.month, r.total]))
     + "<h3>Районы последнего появления</h3>"
     + (s.districts.length ? statsList(s.districts.map(r => [r.district || "Район не указан", r.total])) : '<p class="muted">Заявок пока нет</p>')
-    + (s.total ? geminiPanel("statistics") : "") + "</div>";
+    + (s.total ? aiPanel("statistics") : "") + "</div>";
 }
 
 async function changeStatsScope(value) {
@@ -685,52 +685,69 @@ function searchAreaHTML(c) {
     + " км по прямой от места последнего появления."
     + (landmarks?.length ? "<br>Частые ориентиры: " + landmarks.map(esc).join(", ") + "." : "")
     + "<br>Основано на " + esc(sample_size) + " случаях в том же районе с разницей в возрасте до 10 лет. Сверьте оценку с актуальными сведениями."
-    + geminiPanel("search") + "</div>";
+    + aiPanel("search") + "</div>";
 }
 
-const GEMINI_TITLES = {
-  duplicate: "Оценить совпадение с Gemini",
-  statistics: "Получить сводку Gemini",
-  search: "Получить подсказку Gemini",
+const AI_TITLES = {
+  duplicate: "Оценить совпадение с AI",
+  statistics: "Получить сводку AI",
+  search: "Получить историческую сводку",
 };
 
-const GEMINI_MATCH = {
+const AI_MATCH = {
   strong_match: "Признаки хорошо совпадают. Личность нужно подтвердить вручную.",
   possible_match: "Совпадение возможно. Сверьте данные обеих заявок.",
   weak_match: "Признаки совпадают слабо. Сверьте данные обеих заявок.",
 };
 
-function geminiButton(kind, loading = false) {
-  return btn(loading ? "Gemini анализирует…" : GEMINI_TITLES[kind],
-    "askGemini(" + quote(kind) + ")", "outline", loading ? "disabled" : "");
+async function requestAI(path, body) {
+  if (!cfg.aiApiUrl) throw new Error("FastAPI URL not configured");
+  const auth = await q(sb.auth.getSession());
+  if (!auth.session) throw new Error("Sign in required");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(cfg.aiApiUrl.replace(/\/+$/, "") + path, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + auth.session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw Object.assign(new Error("AI unavailable"), { status: response.status });
+    return await response.json();
+  } finally { clearTimeout(timeout); }
 }
 
-function geminiPanel(kind) {
-  return '<div class="gemini-panel" id="gemini-' + kind + '" aria-live="polite">' + geminiButton(kind) + "</div>";
+function aiButton(kind, loading = false) {
+  return btn(loading ? "AI анализирует…" : AI_TITLES[kind],
+    "askAI(" + quote(kind) + ")", "outline", loading ? "disabled" : "");
 }
 
-async function askGemini(kind) {
+function aiPanel(kind) {
+  return '<div class="gemini-panel" id="gemini-' + kind + '" aria-live="polite">' + aiButton(kind) + "</div>";
+}
+
+async function askAI(kind) {
   const panel = $(`#gemini-${kind}`);
   if (!panel || panel.dataset.loading) return;
   const body = kind === "statistics" ? { kind, demo: statsDemo }
     : kind === "search" ? { kind, caseId: current.id }
     : { kind, caseId: current.id, targetId: currentMatch?.id };
   panel.dataset.loading = "true";
-  panel.innerHTML = geminiButton(kind, true);
+  panel.innerHTML = aiButton(kind, true);
   try {
-    const result = await q(sb.functions.invoke("case-gemini", { body }));
+    const result = await requestAI("/ai/analyze", body);
     const text = kind === "statistics" ? result.summary
-      : kind === "duplicate" ? GEMINI_MATCH[result.assessment]
-      : result.landmark
-        ? "Начните с исторической зоны вокруг места последнего появления. Среди повторяющихся ориентиров проверьте сведения о месте «" + result.landmark + "»."
-        : "Сначала проверьте сведения о месте последнего появления и ближайшей зоне в пределах исторического радиуса.";
-    if (!text) throw new Error("Empty Gemini result");
-    panel.innerHTML = '<p><strong>Gemini</strong> ' + esc(text) + '</p>';
+      : kind === "duplicate" ? AI_MATCH[result.assessment]
+      : "В исторической выборке " + result.sample_size + " случаев; 80-й процентиль расстояния — "
+        + result.radius_km + " км. Это не прогноз местоположения и не граница поиска.";
+    if (!text) throw new Error("Empty AI result");
+    panel.innerHTML = '<p><strong>AI</strong> ' + esc(text) + '</p>';
   } catch (error) {
-    const text = error?.context?.status === 429
-      ? "Достигнут лимит запросов к Gemini. Повторите позже."
-      : "Gemini сейчас недоступен. Данные и обычная проверка доступны.";
-    panel.innerHTML = '<p class="muted">' + text + '</p>' + geminiButton(kind);
+    const text = error?.status === 429
+      ? "Достигнут лимит AI-запросов. Повторите позже."
+      : "FastAPI сейчас недоступен. Данные и обычная проверка доступны.";
+    panel.innerHTML = '<p class="muted">' + text + '</p>' + aiButton(kind);
   } finally {
     delete panel.dataset.loading;
   }
@@ -791,9 +808,28 @@ function sightingsHTML() {
   if (!currentSightings.length) return "";
   return "<h2>Сообщения «Я видел(а)»</h2>" + currentSightings.map(sgt => '<div class="card' + (sgt.handled_at ? "" : " sighting-new") + '"><p><strong>' + fmtDate(sgt.seen_date) + (sgt.seen_time ? ", " + fmtTime(sgt.seen_time) : "") + " · " + esc(sgt.place) + "</strong></p>"
     + (sgt.note ? "<p>" + esc(sgt.note) + "</p>" : "")
+    + '<div class="gemini-panel" id="sighting-ai-' + Number(sgt.id) + '" aria-live="polite">'
+    + btn("Сравнить описание с другими заявками", "matchSighting(" + Number(sgt.id) + ")", "outline") + "</div>"
     + '<p>Телефон: <a href="tel:' + esc(sgt.contact_phone.replace(/[^0-9+]/g, "")) + '">' + esc(sgt.contact_phone) + "</a></p>"
     + '<p class="muted">Получено ' + fmtDateTime(sgt.created_at) + " · " + (sgt.handled_at ? "обработано " + fmtDateTime(sgt.handled_at) : '<button class="link inline" onclick="handleSighting(' + Number(sgt.id) + ')">Отметить обработанным</button>') + "</p></div>").join("");
 }
+async function matchSighting(id) {
+  const panel = $("#sighting-ai-" + Number(id));
+  if (!panel || panel.dataset.loading) return;
+  panel.dataset.loading = "true";
+  panel.textContent = "AI сравнивает описание…";
+  try {
+    const result = await requestAI("/ai/match-sighting", { sighting_id: Number(id) });
+    panel.innerHTML = '<p>Возможные совпадения по описанию, не подтверждение личности. Проверьте вручную.</p>'
+      + (result.matches.length ? result.matches.map(m => '<p><button class="link inline" onclick="go(\'case\',' + quote(m.id) + ')">'
+        + esc(m.code) + "</button> · " + Math.round(m.score * 100) + "% сходства</p>").join("")
+        : "<p>Достаточно похожих описаний не найдено.</p>");
+  } catch {
+    panel.innerHTML = '<p class="muted">AI сейчас недоступен.</p>'
+      + btn("Повторить проверку", "matchSighting(" + Number(id) + ")", "outline");
+  } finally { delete panel.dataset.loading; }
+}
+
 async function handleSighting(id) {
   if (busy) return;
   setBusy(true);
