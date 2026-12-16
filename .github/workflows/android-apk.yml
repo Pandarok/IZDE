@@ -1,0 +1,71 @@
+name: Android APK
+
+# Пилотная сборка приложения для Android без аккаунта Expo.
+# Запуск: вкладка Actions → «Android APK» → Run workflow.
+# Готовый файл izde-pilot.apk появляется в разделе Releases репозитория.
+#
+# APK подписан тестовым ключом из шаблона Expo: годится для пилота, но не для
+# Google Play. Сборки через EAS (npx eas-cli build) подписаны другим ключом,
+# поэтому при переходе на них приложение придётся удалить и поставить заново.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # чтобы создать релиз с APK
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_WEBSITE_URL: https://izde-pilot.netlify.app/
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the release APK
+        working-directory: mobile/android
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g/' gradle.properties
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+
+      - name: Publish the APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="apk-$(date -u +%Y%m%d-%H%M)"
+          cp android/app/build/outputs/apk/release/app-release.apk izde-pilot.apk
+          cat > notes.md <<'EOF'
+          Пилотная сборка IZDE для Android. Учебный режим: только вымышленные данные.
+
+          Установка: откройте ссылку на `izde-pilot.apk` на телефоне, скачайте файл и откройте его.
+          Разрешите установку из браузера. Если Google Play Protect предупредит о неизвестном
+          приложении, нажмите «Подробнее» → «Всё равно установить».
+          EOF
+          gh release create "$tag" izde-pilot.apk --target "$GITHUB_SHA" \
+            --title "IZDE для Android · $tag" --notes-file notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: izde-pilot-apk
+          path: mobile/izde-pilot.apk
