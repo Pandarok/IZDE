@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Badge, Button, CaseCard, H1, Loading, Muted, Screen, Sub } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { STEPS, fetchMyCases } from '@/lib/cases';
+import { QUESTIONS, fetchMyCases } from '@/lib/cases';
 import { useDraft } from '@/lib/draft';
 import { tr } from '@/lib/i18n';
 import { resolvePhotos } from '@/lib/photos';
@@ -13,7 +13,7 @@ import { useLoader } from '@/lib/use-loader';
 import { colors } from '@/theme';
 
 export default function MineScreen() {
-  const { session } = useAuth();
+  const { session, account } = useAuth();
   const { draft } = useDraft();
   const userId = session?.user.id ?? null;
   const load = useCallback(async () => {
@@ -24,6 +24,8 @@ export default function MineScreen() {
   }, [userId]);
   const { data, loading, refreshing, refresh } = useLoader(load);
 
+  // Заявитель статусы не отслеживает (пожелание организации): экран только для прежних аккаунтов.
+  if (!account) return <Redirect href="/" />;
   if (!session) {
     return (
       <Screen brandHeader>
@@ -53,7 +55,7 @@ export default function MineScreen() {
           </View>
           <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
             <Text style={s.draftTitle}>{draft.values.full_name?.trim() || tr('Новая заявка')}</Text>
-            <Muted>{tr('Черновик · заполнено {n} из {total} шагов', { n: Math.min(draft.step, STEPS.length), total: STEPS.length })}</Muted>
+            <Muted>{tr('Черновик · заполнено {n} из {total} вопросов', { n: Math.min(draft.step, QUESTIONS.length), total: QUESTIONS.length })}</Muted>
             <Badge label={tr('Черновик')} />
           </View>
           <Icon name="next" color={colors.muted} />

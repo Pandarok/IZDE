@@ -21,7 +21,7 @@ export default function RequestInfoScreen() {
     setBusy(true);
     try {
       await requestInfo(id, text);
-      toast(tr('Запрос отправлен заявителю'));
+      toast(tr('Запрос сохранён'));
       router.back();
     } catch (e) {
       toast(errText(e));
@@ -32,7 +32,7 @@ export default function RequestInfoScreen() {
   return (
     <Screen>
       <H1>{tr('Чего не хватает?')}</H1>
-      <Sub>{tr('Заявитель увидит запрос в своей заявке. Статус сменится на «Нужны данные».')}</Sub>
+      <Sub>{tr('Статус сменится на «Нужны данные». Свяжитесь с заявителем по телефону или WhatsApp — запрос сохранится в заявке для других координаторов.')}</Sub>
       <Card>
         {INFO_ITEMS.map(item => (
           <CheckRow

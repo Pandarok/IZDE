@@ -5,7 +5,7 @@ import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { CheckLine } from '@/components/coord-ui';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, Empty, H2, Loading, Muted, Notice, P, Photo, Screen, Summary } from '@/components/ui';
-import { ALL_FIELDS, STATUS, type CaseStatus } from '@/lib/cases';
+import { ALL_FIELDS, fieldText, healthFlagsText, STATUS, type CaseStatus } from '@/lib/cases';
 import { CLOSE_REASONS, completeness, fetchCaseForReview, fetchClarifications, fetchSightings, resolveClarification, updateCase } from '@/lib/coord';
 import { ageText, fmtDate, fmtDateTime, fmtTime } from '@/lib/format';
 import { tr } from '@/lib/i18n';
@@ -92,6 +92,12 @@ export default function ReviewScreen() {
             {tr('Похожая заявка уже есть: {code} ({name}, {status}).', { code: match.code, name: match.full_name, status: tr(STATUS[match.status]) })}
           </Text>
           <Button title={tr('Открыть {code}', { code: match.code })} variant="outline" onPress={() => router.push({ pathname: '/review/[id]', params: { id: match.id } })} style={{ marginTop: 10 }} />
+        </Notice>
+      ) : null}
+
+      {c.health_flags?.length ? (
+        <Notice title={healthFlagsText(c.health_flags)} tone="warning" icon="alert">
+          {tr('В ориентировке выделить красным.')}
         </Notice>
       ) : null}
 
@@ -190,9 +196,7 @@ export default function ReviewScreen() {
 
 function rows(c: Record<string, unknown>): [string, string][] {
   return ALL_FIELDS.map(f => {
-    const v = c[f.key];
-    const text = f.kind === 'date' ? fmtDate(String(v ?? '')) : f.kind === 'time' ? fmtTime(String(v ?? '')) : String(v ?? '');
-    return [f.label, text];
+    return [f.label, fieldText(f, c[f.key], { date: fmtDate, time: fmtTime })];
   });
 }
 

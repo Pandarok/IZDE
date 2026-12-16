@@ -13,6 +13,10 @@ type AuthState = {
   profile: Profile | null;
   /** true, пока при запуске читаем сохранённую сессию. */
   loading: boolean;
+  /** Вход по e-mail (координатор или прежний аккаунт). Анонимный заявитель — не аккаунт. */
+  account: boolean;
+  /** Анонимный вход для заявителя: без e-mail и пароля. Возвращает id пользователя. */
+  ensureSession: () => Promise<string>;
   signIn: (email: string, password: string) => Promise<void>;
   /** Возвращает false, если нужно подтвердить e-mail по письму. Имя и телефон сразу попадают в профиль. */
   signUp: (email: string, password: string, details?: { fullName?: string; phone?: string }) => Promise<boolean>;
@@ -63,6 +67,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     loading,
+    account: !!session && !session.user.is_anonymous,
+    async ensureSession() {
+      if (session) return session.user.id;
+      // Заявителю не нужна регистрация (пожелание организации): Supabase создаёт
+      // анонимного пользователя, и правила доступа к своим заявкам и фото работают как прежде.
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error || !data.session) throw error ?? new Error('anonymous sign-in failed');
+      await apply(data.session);
+      return data.session.user.id;
+    },
     async signIn(email, password) {
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;

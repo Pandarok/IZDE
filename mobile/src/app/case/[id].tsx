@@ -9,6 +9,7 @@ import { config } from '@/config';
 import { useAuth } from '@/lib/auth';
 import {
   ALL_FIELDS,
+  fieldText,
   PUBLIC_FIELDS,
   STATUS,
   fetchCase,
@@ -27,8 +28,9 @@ import { tr } from '@/lib/i18n';
 
 export default function CaseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
-  const signedIn = !!session;
+  const { account } = useAuth();
+  // Анонимный заявитель статусы не видит — только опубликованные ориентировки.
+  const signedIn = account;
   const load = useCallback(async () => {
     const detail = await fetchCase(id, signedIn);
     if (detail) await resolvePhotos(detail.data.photo_paths);
@@ -64,9 +66,7 @@ export default function CaseScreen() {
 
 function rows(c: Record<string, unknown>, keys?: string[]): [string, string][] {
   return ALL_FIELDS.filter(f => !keys || keys.includes(f.key)).map(f => {
-    const v = c[f.key];
-    const text = f.kind === 'date' ? fmtDate(String(v ?? '')) : f.kind === 'time' ? fmtTime(String(v ?? '')) : String(v ?? '');
-    return [f.label, text];
+    return [f.label, fieldText(f, c[f.key], { date: fmtDate, time: fmtTime })];
   });
 }
 

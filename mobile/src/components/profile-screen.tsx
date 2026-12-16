@@ -14,14 +14,14 @@ import { errText, q, supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 export default function ProfileScreen() {
-  const { session, profile } = useAuth();
+  const { session, profile, account } = useAuth();
 
-  if (!session) {
+  if (!session || !account) {
     return (
       <Screen brandHeader>
         <H1>{tr('Профиль')}</H1>
-        <Sub>{tr('Войдите, чтобы подавать заявки и следить за их статусом.')}</Sub>
-        <Button title={tr('Войти или зарегистрироваться')} variant="dark" onPress={() => router.push('/login')} />
+        <Sub>{tr('Профиль нужен только координаторам. Заявку можно подать без регистрации.')}</Sub>
+        <Button title={tr('Вход для координаторов')} variant="dark" onPress={() => router.push('/login')} />
       </Screen>
     );
   }

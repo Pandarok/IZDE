@@ -1,6 +1,6 @@
 // Проверка полей формы до отправки. Те же правила проверяет и база данных.
 
-import { PHOTO_STEP, QUICK_FIELDS, STEPS, type FieldDef } from '@/lib/cases';
+import { QUESTIONS, QUICK_FIELDS, type FieldDef } from '@/lib/cases';
 import { thisYear, todayISO } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 import { isPhone } from '@/lib/phone';
@@ -31,10 +31,12 @@ export function validateFields(fields: FieldDef[], values: Record<string, string
   return errors;
 }
 
-/** Шаг подробной анкеты. На шаге с фото нужно 2–3 снимка. */
-export function validateStep(step: number, values: Record<string, string>, photoCount: number): Record<string, string> {
-  const errors = validateFields(STEPS[step].fields, values);
-  if (step === PHOTO_STEP && photoCount < 2) errors[PHOTOS_ERROR_KEY] = tr('Добавьте не менее двух фотографий.');
+/** Вопрос анкеты. На экране с фото нужно 2–3 снимка, на последнем — согласие. */
+export function validateQuestion(index: number, values: Record<string, string>, photoCount: number, consent: boolean): Record<string, string> {
+  const q = QUESTIONS[index];
+  const errors = validateFields(q.fields, values);
+  if (q.photos && photoCount < 2) errors[PHOTOS_ERROR_KEY] = tr('Добавьте не менее двух фотографий.');
+  if (q.consent && !consent) errors.consent = tr('Нужно согласие на публикацию');
   return errors;
 }
 

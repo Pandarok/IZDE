@@ -111,6 +111,10 @@ const steps = [
 const allFields = steps.flatMap(s => s.fields);
 const publicFields = ["missing_date", "missing_time", "place", "district", "destination", "height", "weight", "build", "marks", "clothes", "belongings"];
 const OPTIONAL_FIELDS = new Set(["belongings"]); // необязательные поля анкеты
+// Поля новой анкеты приложения (миграция 009): видит только координатор.
+const HEALTH_FLAGS = { mental: "Страдает психическим заболеванием", medical: "Нуждается в медицинской помощи", disoriented: "Дезориентирован(а)" };
+const healthFlagsText = flags => (flags || []).map(f => HEALTH_FLAGS[f] || f).join(", ");
+const internalFields = [["missing_address", "Адрес пропажи"], ["peculiarities", "Особенности (в ориентировку не попадают)"], ["extra_info", "Дополнительные сведения"]];
 
 // ---------------------------------------------------------------------------
 // Состояние
@@ -592,7 +596,7 @@ function listing(title, sub, tabsHTML) {
 function summary(c, internal) {
   const fields = internal ? allFields : allFields.filter(f => publicFields.includes(f[0]));
   const show = (k, v) => k === "missing_date" ? fmtDate(v) : k === "missing_time" ? fmtTime(v) : v;
-  return '<div class="card"><div class="summary">' + fields.map(f => "<div><dt>" + esc(f[1]) + "</dt><dd>" + esc(show(f[0], c[f[0]]) || "Не указано") + "</dd></div>").join("") + (internal ? "<div><dt>Согласие на публикацию</dt><dd>" + (c.consent_publication ? "Да" : "Нет") + "</dd></div>" : "") + '</div><div class="photo-grid">' + (c.photo_paths || []).map(p => '<div><img src="' + esc(photoSrc(p)) + '" alt="Фото"></div>').join("") + "</div></div>";
+  return '<div class="card"><div class="summary">' + fields.map(f => "<div><dt>" + esc(f[1]) + "</dt><dd>" + esc(show(f[0], c[f[0]]) || "Не указано") + "</dd></div>").join("") + (internal ? internalFields.map(([k, l]) => "<div><dt>" + esc(l) + "</dt><dd>" + esc(c[k] || "Не указано") + "</dd></div>").join("") + (c.health_flags?.length ? '<div><dt>Отметки о здоровье</dt><dd class="flags">' + esc(healthFlagsText(c.health_flags)) + "</dd></div>" : "") : "") + (internal ? "<div><dt>Согласие на публикацию</dt><dd>" + (c.consent_publication ? "Да" : "Нет") + "</dd></div>" : "") + '</div><div class="photo-grid">' + (c.photo_paths || []).map(p => '<div><img src="' + esc(photoSrc(p)) + '" alt="Фото"></div>').join("") + "</div></div>";
 }
 
 function detail() {
@@ -609,7 +613,8 @@ function coordinatorDetail(c) {
   const okData = c.erpp_number && c.investigator_name && c.investigator_phone;
   const open = currentRequests.filter(r => !r.resolved_at);
   const quickNote = c.kind === "quick" ? '<div class="notice warning"><strong>Быстрая заявка</strong>Заявитель ещё не дополнил подробную анкету: нет данных заявления, примет и фото. Свяжитесь с ним по телефону ' + esc(c.applicant_phone) + '. Опубликовать ориентировку можно после дополнения.</div>' : "";
-  return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
+  const flags = c.health_flags?.length ? '<div class="notice warning"><strong>' + ico("info") + " " + esc(healthFlagsText(c.health_flags)) + "</strong>В ориентировке выделить красным.</div>" : "";
+  return flags + quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
     + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
     + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>" + coordinatorActions(c)
     + sightingsHTML() + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);

@@ -163,3 +163,4 @@ input[type=file]{font-size:13px}
 .busy{position:fixed;inset:0;z-index:30;background:#F5F7FAcc;display:grid;place-items:center;font-weight:700;color:var(--navy)}
 @media(max-width:480px){#app{box-shadow:none}}
 @media(max-width:350px){.screen{padding:8px 14px}header{padding:16px 14px}.demo{margin:0 14px 10px}.nav button{min-width:50px}}
+.summary dd.flags{color:var(--burgundy,#921F32);font-weight:700}
