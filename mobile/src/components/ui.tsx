@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { Logo } from '@/components/logo';
 import { config } from '@/config';
+import { useAuth } from '@/lib/auth';
 import { STATUS, type CaseBase, type CaseStatus } from '@/lib/cases';
 import { ageText, fmtDate } from '@/lib/format';
 import { tr, useLang } from '@/lib/i18n';
@@ -52,6 +53,7 @@ export function Screen({ children, brandHeader, refreshing, onRefresh }: ScreenP
 
 function BrandHeader() {
   const { lang, setLang } = useLang();
+  const { profile } = useAuth();
   return (
     <>
       <View style={styles.header}>
@@ -70,7 +72,7 @@ function BrandHeader() {
             <Text style={styles.langText}>·</Text>
             <Text style={[styles.langText, lang === 'ky' && styles.langOn]}>KY</Text>
           </Pressable>
-          <Pressable accessibilityLabel={tr('Профиль')} style={styles.iconBtn} onPress={() => router.navigate('/profile')}>
+          <Pressable accessibilityLabel={tr('Профиль')} style={styles.iconBtn} onPress={() => router.navigate(profile?.role === 'coordinator' ? '/coord/profile' : '/profile')}>
             <Icon name="user" />
           </Pressable>
         </View>
@@ -207,12 +209,13 @@ export function Photo({ path, style }: { path?: string; style?: StyleProp<ViewSt
   );
 }
 
-export function CaseCard({ c }: { c: CaseBase }) {
+/** Карточка заявки. review — для координатора: открывает экран проверки, а не публичную страницу. */
+export function CaseCard({ c, review, extra }: { c: CaseBase; review?: boolean; extra?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={c.full_name + ', ' + c.code}
-      onPress={() => router.push({ pathname: '/case/[id]', params: { id: c.id } })}
+      onPress={() => router.push({ pathname: review ? '/review/[id]' : '/case/[id]', params: { id: c.id } })}
       style={({ pressed }) => [styles.caseCard, pressed && { opacity: 0.8 }]}>
       <Photo path={c.photo_paths?.[0]} />
       <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
@@ -223,7 +226,7 @@ export function CaseCard({ c }: { c: CaseBase }) {
           {c.district ? tr(c.district) + ' · ' : ''}
           {fmtDate(c.missing_date)}
         </Text>
-        <Text style={styles.caseCode}>{c.code}</Text>
+        <Text style={styles.caseCode}>{c.code}{extra ? ' · ' + extra : ''}</Text>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           <Badge status={c.status} />
           {c.kind === 'quick' ? <Badge label={tr('Быстрая заявка')} /> : null}

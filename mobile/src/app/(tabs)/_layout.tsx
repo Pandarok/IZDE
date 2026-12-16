@@ -1,22 +1,17 @@
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 
 import { Icon } from '@/components/icon';
+import { tabScreenOptions } from '@/components/tab-options';
+import { useAuth } from '@/lib/auth';
 import { tr } from '@/lib/i18n';
-import { colors, webBottomGap } from '@/theme';
 
 export default function TabsLayout() {
+  const { profile } = useAuth();
+  // Координатор работает в своём разделе: рабочая панель, входящие, поиски.
+  if (profile?.role === 'coordinator') return <Redirect href="/coord" />;
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.burgundy,
-        // Выбранная вкладка — бордовая на светлой подложке (макет Polaris; П-01).
-        tabBarActiveBackgroundColor: colors.peach,
-        tabBarItemStyle: { borderRadius: 12, marginHorizontal: 4, marginVertical: 4 },
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, ...(webBottomGap ? { height: 56 + webBottomGap, paddingBottom: webBottomGap } : {}) },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-      }}>
+    <Tabs screenOptions={tabScreenOptions}>
       <Tabs.Screen name="index" options={{ title: tr('Главная'), tabBarIcon: ({ color }) => <Icon name="home" color={String(color)} /> }} />
       <Tabs.Screen name="catalog" options={{ title: tr('Поиск'), tabBarIcon: ({ color }) => <Icon name="search" color={String(color)} /> }} />
       <Tabs.Screen name="mine" options={{ title: tr('Заявки'), tabBarIcon: ({ color }) => <Icon name="list" color={String(color)} /> }} />

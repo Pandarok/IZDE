@@ -64,6 +64,11 @@ export type Case = CaseBase & {
   consent_publication: boolean;
   verified: boolean;
   created_at: string;
+  /** Что координатор просит уточнить (видно заявителю при статусе «Нужны данные»). */
+  info_request: string;
+  close_reason: string;
+  close_note: string;
+  possible_match: string | null;
 };
 
 export type CaseEvent = { id: number; to_status: CaseStatus; created_at: string };

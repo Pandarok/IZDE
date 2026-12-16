@@ -611,8 +611,45 @@ function coordinatorDetail(c) {
   const quickNote = c.kind === "quick" ? '<div class="notice warning"><strong>Быстрая заявка</strong>Заявитель ещё не дополнил подробную анкету: нет данных заявления, примет и фото. Свяжитесь с ним по телефону ' + esc(c.applicant_phone) + '. Опубликовать ориентировку можно после дополнения.</div>' : "";
   return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
     + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
-    + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>"
+    + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>" + coordinatorActions(c)
     + sightingsHTML() + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
+}
+
+const CLOSE_REASONS = { found: "Человек найден", stopped: "Поиск прекращён по решению организации", other: "Другая причина" };
+const INFO_ITEMS = ["Последнее место / время", "Актуальная фотография", "Приметы и одежда", "Контактные данные"];
+
+// Запрос уточнения у заявителя и завершение поиска с причиной (макет Polaris, разделы 04–05).
+function coordinatorActions(c) {
+  if (["new", "in_review", "needs_info"].includes(c.status)) {
+    return '<form class="card" onsubmit="askInfo(event)"><h2 style="margin-top:0">Запросить уточнение</h2>'
+      + (c.status === "needs_info" && c.info_request ? '<div class="notice"><strong>Уже запрошено</strong>' + esc(c.info_request).replace(/\n/g, "<br>") + "</div>" : "")
+      + INFO_ITEMS.map((t, i) => '<label class="check"><input type="checkbox" name="info" value="' + esc(t) + '" id="info' + i + '"> ' + esc(t) + "</label>").join("")
+      + '<label class="field" for="infoComment">Комментарий заявителю</label><textarea id="infoComment" maxlength="1000"></textarea>'
+      + '<div class="actions"><button class="btn outline">Отправить запрос</button></div><p class="muted">Заявитель увидит запрос в своей заявке. Статус сменится на «Нужны данные».</p></form>';
+  }
+  if (c.status === "published") {
+    return '<form class="card" onsubmit="closeSearch(event)"><h2 style="margin-top:0">Завершить поиск</h2>'
+      + Object.entries(CLOSE_REASONS).map(([k, l]) => '<label class="check"><input type="radio" name="reason" value="' + k + '" required> ' + esc(l) + "</label>").join("")
+      + '<label class="field" for="closeNote">Комментарий (видят только координаторы)</label><textarea id="closeNote" maxlength="1000"></textarea>'
+      + '<div class="actions"><button class="btn">Завершить поиск</button></div><p class="muted">Ориентировка исчезнет из общего каталога.</p></form>';
+  }
+  if (c.status === "closed" && c.close_reason) {
+    return '<div class="notice"><strong>Поиск завершён: ' + esc(CLOSE_REASONS[c.close_reason] || "") + "</strong>" + esc(c.close_note || "") + "</div>";
+  }
+  return "";
+}
+function askInfo(e) {
+  e.preventDefault();
+  const items = [...document.querySelectorAll('input[name="info"]:checked')].map(i => "• " + i.value);
+  const text = [...items, $("#infoComment").value.trim()].filter(Boolean).join("\n");
+  if (!text) { toast("Отметьте, чего не хватает, или напишите комментарий"); return; }
+  updateCurrent({ status: "needs_info", info_request: text }, "Запрос отправлен заявителю");
+}
+function closeSearch(e) {
+  e.preventDefault();
+  const reason = document.querySelector('input[name="reason"]:checked')?.value;
+  if (!reason) return;
+  updateCurrent({ status: "closed", close_reason: reason, close_note: $("#closeNote").value.trim() }, "Поиск завершён");
 }
 
 // --- «Я видел(а)» -------------------------------------------------------------
@@ -645,7 +682,8 @@ async function handleSighting(id) {
 }
 
 function ownDetail(c) {
-  return timeline(c) + "<h2>Запрос на уточнение</h2><form onsubmit=\"requestClarify(event)\"><label class=\"field\" for=\"clarification\">Что нужно исправить или добавить?</label><textarea id=\"clarification\" maxlength=\"2000\" required></textarea><div class=\"actions\"><button class=\"btn outline\">Отправить координатору</button></div></form>" + (currentRequests.length ? '<div class="card">' + currentRequests.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + " · " + (r.resolved_at ? "решено" : "ожидает ответа") + "</small></p>").join("") + "</div>" : "") + "<h2>Ваши данные</h2>" + summary(c, true);
+  const ask = c.status === "needs_info" && c.info_request ? '<div class="notice warning"><strong>' + ico("info") + " Координатор просит уточнить</strong>" + esc(c.info_request).replace(/\n/g, "<br>") + '<br><small>' + (c.kind === "quick" ? "Дополните анкету или ответьте координатору ниже." : "Ответьте координатору ниже, в «Запросе на уточнение».") + "</small></div>" : "";
+  return ask + timeline(c) + "<h2>Запрос на уточнение</h2><form onsubmit=\"requestClarify(event)\"><label class=\"field\" for=\"clarification\">Что нужно исправить или добавить?</label><textarea id=\"clarification\" maxlength=\"2000\" required></textarea><div class=\"actions\"><button class=\"btn outline\">Отправить координатору</button></div></form>" + (currentRequests.length ? '<div class="card">' + currentRequests.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + " · " + (r.resolved_at ? "решено" : "ожидает ответа") + "</small></p>").join("") + "</div>" : "") + "<h2>Ваши данные</h2>" + summary(c, true);
 }
 
 function timeline(c) {
@@ -676,6 +714,7 @@ function verifyCase(value) {
 }
 function changeStatus(s) {
   if (s === "published") { toast("Опубликуйте ориентировку из предпросмотра."); render(); return; }
+  if (s === "closed" && current.status === "published") { toast("Укажите причину в блоке «Завершить поиск» ниже."); render(); return; }
   updateCurrent({ status: s }, "Статус обновлён");
 }
 async function resolveRequest(id) {

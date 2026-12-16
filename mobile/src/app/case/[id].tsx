@@ -179,6 +179,14 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
           <Button title={tr('Дополнить анкету')} onPress={() => router.push({ pathname: '/complete/[id]', params: { id: c.id } })} />
         </Notice>
       ) : null}
+      {c.status === 'needs_info' && c.info_request ? (
+        <Notice title={tr('Координатор просит уточнить')} tone="warning" icon="alert">
+          <Text style={{ color: colors.warningText, fontSize: 15, lineHeight: 21 }}>{String(c.info_request)}</Text>
+          <Text style={{ color: colors.warningText, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
+            {quick ? tr('Дополните анкету или ответьте координатору ниже.') : tr('Ответьте координатору ниже, в «Запросе на уточнение».')}
+          </Text>
+        </Notice>
+      ) : null}
       <Timeline status={c.status} />
       {events.length ? (
         <Card>

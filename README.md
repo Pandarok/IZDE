@@ -7,7 +7,7 @@
 
 ```
 mobile/                  приложение для телефона (React Native + Expo), см. mobile/README.md
-web/                     сайт (HTML/CSS/JS), сейчас в нём панель координатора
+web/                     сайт (HTML/CSS/JS): заявители и панель координатора (картинка ориентировки по шаблону)
 web/config.js            адрес проекта Supabase и публичный ключ
 supabase/migrations/     схема базы и права доступа (SQL)
 supabase/seed.sql        учебные заявки для демо
@@ -48,6 +48,7 @@ tests/db/                тесты прав доступа (Python, pytest)
    - `supabase/migrations/20261216000005_quick_district_sightings.sql` — быстрая заявка, район и сообщения «Я видел(а)»
    - `supabase/migrations/20261216000006_belongings.sql` — поле «При себе имел(а)»
    - `supabase/migrations/20261216000007_phone_and_lengths.sql` — телефон в профиле в формате +996 и ограничение длины имён
+   - `supabase/migrations/20261216000008_coordinator_requests.sql` — запрос уточнения от координатора и причина завершения поиска
    - `supabase/seed.sql` — учебные заявки (по желанию)
 3. **Authentication → Sign In / Providers → Email**: вход по e-mail включён по умолчанию.
    На время хакатона выключите **Confirm email**: встроенная почта Supabase отправляет

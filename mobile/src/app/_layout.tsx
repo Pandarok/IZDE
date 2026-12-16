@@ -55,6 +55,13 @@ function RootStack() {
         <Stack.Screen name="complete/[id]" options={{ title: tr('Дополнить анкету') }} />
         <Stack.Screen name="sighting/[id]" options={{ title: tr('Сообщить информацию') }} />
         <Stack.Screen name="new/success" options={{ headerShown: false, gestureEnabled: false }} />
+        {/* Раздел координатора (вкладки) и экраны проверки заявки. */}
+        <Stack.Screen name="coord" options={{ headerShown: false, title: 'Polaris' }} />
+        <Stack.Screen name="review/[id]" options={{ title: tr('Проверка заявки') }} />
+        <Stack.Screen name="review/request/[id]" options={{ title: tr('Запрос уточнения') }} />
+        <Stack.Screen name="review/publish/[id]" options={{ title: tr('Публикация') }} />
+        <Stack.Screen name="review/close/[id]" options={{ title: tr('Завершение поиска') }} />
+        <Stack.Screen name="review/sightings/[id]" options={{ title: tr('Сообщения очевидцев') }} />
       </Stack>
     </>
   );
