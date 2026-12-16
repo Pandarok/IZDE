@@ -2,6 +2,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 
+import { CaseMatch } from '@/components/case-match';
 import { TextField } from '@/components/fields';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, Empty, H2, Loading, Muted, Notice, P, Photo, Screen, Summary } from '@/components/ui';
@@ -54,7 +55,10 @@ export default function CaseScreen() {
         </View>
       </View>
       {data.kind === 'own' ? (
-        <OwnCase c={data.data} events={data.events} requests={data.requests} onChanged={reload} />
+        <>
+          <CaseMatch key={c.id} id={c.id} />
+          <OwnCase c={data.data} events={data.events} requests={data.requests} onChanged={reload} />
+        </>
       ) : (
         <PublicCase c={c} poster={data.poster} />
       )}

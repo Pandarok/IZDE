@@ -166,9 +166,10 @@ def test_applicant_sees_status_history_of_own_case_only(db):
 def test_repeat_case_is_detected_for_applicant(db):
     uid = db.make_user()
     db.as_user(uid)
+    earlier = insert_case(db, case_values(uid, full_name="Учебный случай А", birth_year=1954))[0]
     match = insert_case(db, case_values(
         uid, full_name="  учебный случай а ", birth_year=1954))[5]
-    assert str(match) == db.case_id("IZ-0041")
+    assert match == earlier
 
 
 def test_clarification_request_only_for_own_case(db):

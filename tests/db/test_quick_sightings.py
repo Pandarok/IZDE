@@ -183,10 +183,10 @@ def test_completion_after_clarification_goes_back_to_review(db):
 def test_repeat_case_is_found_when_quick_case_is_completed(db):
     user = db.make_user()
     db.as_user(user)
+    earlier = insert_case(db, quick_values(user, full_name="Учебный случай А", birth_year=1954))[0]
     case_id = insert_case(db, quick_values(user, full_name="Пока неизвестно", birth_year=1980))[0]
     complete(db, case_id, full_answers(user, full_name="Учебный случай А", birth_year="1954"))
-    earlier = db.case_id("IZ-0041")
-    assert str(db.value("select possible_match from public.cases where id = %s", [case_id])) == earlier
+    assert db.value("select possible_match from public.cases where id = %s", [case_id]) == earlier
 
 
 # --- «Я видел(а)» -------------------------------------------------------------

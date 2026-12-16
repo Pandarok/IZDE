@@ -100,6 +100,9 @@ let session = null, profile = null;
 let page = "home", param = null, routeToken = 0;
 let published = [], cases = [], current = null, currentKind = null, currentEvents = [], currentRequests = [], currentMatch = null;
 let currentSightings = [], openSightings = []; // сообщения «Я видел(а)» (видят координаторы)
+let currentReopen = null, currentSuggestion = null, currentRecovery = null;
+let pendingReopens = [], repeatCases = new Set(), caseStats = null;
+let statsDemo = false;
 let step = 0, draft = null, editCopy = null, authMode = "signin", afterLogin = null, busy = false;
 let filters = { q: "", cat: "Все", status: "Все", health: "Все", repeat: false, quick: false };
 let catalogQuery = "";
@@ -227,8 +230,18 @@ async function load(p) {
     cases = await q(sb.from("cases").select("*").order("created_at", { ascending: false }));
     await resolvePhotos(cases.map(c => c.photo_paths[0]));
   }
+  if (p === "applications" || p === "database") {
+    const groups = [];
+    for (let i = 0; i < cases.length; i += 50) groups.push(cases.slice(i, i + 50).map(c => c.id));
+    const repeats = await Promise.all(groups.map(ids => q(sb.rpc("coordinator_repeat_cases", { p_cases: ids }))));
+    repeatCases = new Set(repeats.flat());
+  }
   if (p === "dashboard") {
-    openSightings = await q(sb.from("sightings").select("id,case_id,created_at").is("handled_at", null).order("created_at", { ascending: false }));
+    [openSightings, pendingReopens, caseStats] = await Promise.all([
+      q(sb.from("sightings").select("id,case_id,created_at").is("handled_at", null).order("created_at", { ascending: false })),
+      q(sb.from("case_reopen_requests").select("source_case_id,source:cases!case_reopen_requests_source_case_id_fkey(code)").eq("state", "pending").order("created_at")),
+      q(sb.rpc("coordinator_case_statistics", { p_demo: statsDemo })),
+    ]);
   }
   if (p === "case" || p === "edit" || p === "poster" || p === "success") await loadCase(param);
   if (p === "edit" && current) editCopy = structuredClone(current);
@@ -236,6 +249,7 @@ async function load(p) {
 
 async function loadCase(id) {
   current = null; currentKind = null; currentEvents = []; currentRequests = []; currentMatch = null; currentSightings = [];
+  currentReopen = null; currentSuggestion = null; currentRecovery = null;
   if (!id) return;
   if (session) {
     current = await q(sb.from("cases").select("*").eq("id", id).maybeSingle());
@@ -251,11 +265,22 @@ async function loadCase(id) {
     currentEvents = await q(sb.from("case_events").select("*").eq("case_id", id).order("created_at"));
     currentRequests = await q(sb.from("clarification_requests").select("*").eq("case_id", id).order("created_at", { ascending: false }));
   }
-  if (currentKind === "coordinator") {
-    currentSightings = await q(sb.from("sightings").select("*").eq("case_id", id).order("created_at", { ascending: false }));
+  if (currentKind !== "public") {
+    [currentMatch, currentReopen] = await Promise.all([
+      q(sb.rpc("case_match", { p_case: id }).maybeSingle()),
+      q(sb.from("case_reopen_requests")
+        .select("state,target_case_id,target:cases!case_reopen_requests_target_case_id_fkey(code,status,missing_date)")
+        .eq("source_case_id", id).maybeSingle()),
+    ]);
   }
-  if (currentKind === "coordinator" && current.possible_match) {
-    currentMatch = await q(sb.from("cases").select("id,code,status,created_at,missing_date").eq("id", current.possible_match).maybeSingle());
+  if (currentKind === "coordinator") {
+    [currentSightings, currentSuggestion, currentRecovery] = await Promise.all([
+      q(sb.from("sightings").select("*").eq("case_id", id).order("created_at", { ascending: false })),
+      current.status !== "closed" ? q(sb.rpc("case_search_suggestion", { p_case: id }).maybeSingle()) : null,
+      current.status === "closed"
+        ? q(sb.from("case_recoveries").select("*").eq("case_id", id).eq("missing_date", current.missing_date).maybeSingle())
+        : null,
+    ]);
   }
 }
 
@@ -487,7 +512,7 @@ async function submitDraft() {
 }
 
 function success() {
-  return '<div class="rolebox"><div style="color:var(--green);font-size:52px">✓</div><h1>Заявка отправлена</h1><p>Номер ' + esc(current?.code || "") + ". Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».</p></div>" + btn("Посмотреть статус", "go('case'," + quote(param) + ")") + '<div class="spacer"></div>' + btn("На главную", "go('home')", "outline");
+  return '<div class="rolebox"><div style="color:var(--green);font-size:52px">✓</div><h1>Заявка отправлена</h1><p>Номер ' + esc(current?.code || "") + ". Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».</p></div>" + applicantMatchHTML() + btn("Посмотреть статус", "go('case'," + quote(param) + ")") + '<div class="spacer"></div>' + btn("На главную", "go('home')", "outline");
 }
 
 // --- Списки -------------------------------------------------------------------
@@ -507,14 +532,14 @@ function refreshCatalog() { const qy = catalogQuery.toLowerCase(); $("#results")
 function dashboard() {
   const name = profile?.full_name ? ", " + esc(profile.full_name.split(" ")[0]) : "";
   const open = cases.filter(c => ["new", "in_review", "needs_info"].includes(c.status)).length;
-  return "<h1>Добрый день" + name + '!</h1><p class="sub">Панель координатора · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "list"], ["На проверке", "in_review", "clock"], ["Опубликованные", "published", "search"], ["Завершены", "closed", "check"]].map(([l, s, i]) => '<button class="stat" style="text-align:left" onclick="filters.status=\'' + s + "';go('applications')\">" + ico(i) + "<b>" + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + "</div>" + sightingsNotice() + '<div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
+  return "<h1>Добрый день" + name + '!</h1><p class="sub">Панель координатора · в работе: ' + open + '</p><div class="two">' + [["Новые заявки", "new", "list"], ["На проверке", "in_review", "clock"], ["Опубликованные", "published", "search"], ["Завершены", "closed", "check"]].map(([l, s, i]) => '<button class="stat" style="text-align:left" onclick="filters.status=\'' + s + "';go('applications')\">" + ico(i) + "<b>" + cases.filter(c => c.status === s).length + "</b><small>" + l + "</small></button>").join("") + "</div>" + reopenQueueHTML() + sightingsNotice() + statisticsHTML() + '<div class="section-title"><h2>Последние заявки</h2><button onclick="filters.status=\'Все\';go(\'applications\')">Все</button></div>' + (cases.length ? cases.slice(0, 4).map(caseCard).join("") : '<div class="empty">Заявок пока нет</div>');
 }
 function filterOptions(k, opts, labels = {}) {
   return '<select aria-label="' + k + '" onchange="filters.' + k + '=this.value;refreshList()">' + opts.map(x => '<option value="' + esc(x) + '" ' + (filters[k] === x ? "selected" : "") + ">" + esc(labels[x] || x) + "</option>").join("") + "</select>";
 }
 function filtered() {
   const qy = filters.q.toLowerCase();
-  return cases.filter(c => (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)) && (filters.cat === "Все" || cat(c) === filters.cat) && (filters.status === "Все" || c.status === filters.status) && (filters.health === "Все" || c.health === filters.health) && (!filters.repeat || c.possible_match) && (!filters.quick || c.kind === "quick"));
+  return cases.filter(c => (!qy || (c.full_name + " " + c.code + " " + c.erpp_number).toLowerCase().includes(qy)) && (filters.cat === "Все" || cat(c) === filters.cat) && (filters.status === "Все" || c.status === filters.status) && (filters.health === "Все" || c.health === filters.health) && (!filters.repeat || repeatCases.has(c.id)) && (!filters.quick || c.kind === "quick"));
 }
 function listHTML() { const a = filtered(); return '<p class="muted">Найдено: ' + a.length + "</p>" + (a.length ? a.map(caseCard).join("") : '<div class="empty">Ничего не найдено</div>'); }
 function refreshList() { $("#results").innerHTML = listHTML(); }
@@ -546,10 +571,154 @@ function coordinatorDetail(c) {
   const okData = c.erpp_number && c.investigator_name && c.investigator_phone;
   const open = currentRequests.filter(r => !r.resolved_at);
   const quickNote = c.kind === "quick" ? '<div class="notice warning"><strong>Быстрая заявка</strong>Заявитель ещё не дополнил подробную анкету: нет данных заявления, примет и фото. Свяжитесь с ним по телефону ' + esc(c.applicant_phone) + '. Опубликовать ориентировку можно после дополнения.</div>' : "";
-  return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.created_at) + ")" : "") + "</div>"
+  return quickNote + '<div class="notice"><strong>Автоматическая проверка</strong>' + (okData ? "Номер ЕРПП и данные следователя заполнены. Требуется ручная проверка." : "Не хватает данных заявления.") + "<br>Фото: " + c.photo_paths.length + " · Согласие: " + (c.consent_publication ? "есть" : "нет") + "<br>Категория: " + cat(c) + "<br>Район: " + esc(c.district || "не указан") + (currentMatch ? '<br>Возможный повторный случай: <button class="link inline" onclick="go(\'case\',' + quote(currentMatch.id) + ')">' + esc(currentMatch.code) + "</button> (" + esc(STATUS[currentMatch.status]) + ", " + fmtDate(currentMatch.missing_date) + ")" : "") + "</div>"
+    + reopenReviewHTML() + searchAreaHTML(c)
     + (open.length ? '<div class="notice warning"><strong>Запросы заявителя на уточнение</strong>' + open.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + '</small> <button class="link inline" onclick="resolveRequest(' + r.id + ')">Отметить решённым</button></p>').join("") + "</div>" : "")
     + '<label class="check"><input type="checkbox" ' + (c.verified ? "checked" : "") + ' onchange="verifyCase(this.checked)"> Координатор проверил заявление и данные следователя</label><label class="field" for="caseStatus">Статус заявки</label><select id="caseStatus" onchange="changeStatus(this.value)">' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '" ' + (k === c.status ? "selected" : "") + ">" + esc(l) + "</option>").join("") + '</select><div class="actions">' + btn(ico("edit") + " Редактировать", "go('edit'," + quote(c.id) + ")", "outline") + btn("Ориентировка", "go('poster'," + quote(c.id) + ")") + "</div>"
     + sightingsHTML() + "<h2>История статусов</h2>" + eventsHTML() + "<h2>Данные анкеты</h2>" + summary(c, true);
+}
+
+// --- Совпадения, возобновление поиска и статистика ----------------------------
+
+const REOPEN_STATUS = {
+  pending: "Координатор получил запрос на возобновление поиска.",
+  approved: "Координатор возобновил поиск по предыдущей заявке.",
+  dismissed: "Координатор отклонил запрос на возобновление поиска.",
+};
+
+function caseLink(id, label) {
+  return '<button type="button" class="link inline" onclick="go(\'case\',' + quote(id) + ')">' + esc(label) + "</button>";
+}
+
+function applicantMatchHTML() {
+  if (currentReopen) {
+    return '<div class="notice"><strong>Запрос на возобновление</strong>' + REOPEN_STATUS[currentReopen.state]
+      + "<br>" + caseLink(currentReopen.target_case_id, currentReopen.target?.code || "Предыдущая заявка") + "</div>";
+  }
+  if (!currentMatch) return "";
+  return '<div class="notice warning"><strong>Возможное совпадение</strong>'
+    + caseLink(currentMatch.id, currentMatch.code) + " · " + esc(STATUS[currentMatch.status]) + " · " + fmtDate(currentMatch.missing_date)
+    + (currentMatch.can_reopen
+      ? '<p>Если это тот же человек и он снова пропал, попросите координатора возобновить поиск.</p>'
+        + btn("Запросить возобновление", "requestReopen()", "outline")
+      : "") + "</div>";
+}
+
+function reopenQueueHTML() {
+  if (!pendingReopens.length) return "";
+  return '<div class="notice warning"><strong>Запросы на возобновление поиска · ' + pendingReopens.length + "</strong>"
+    + pendingReopens.map(r => caseLink(r.source_case_id, r.source?.code || "Открыть заявку")).join("<br>") + "</div>";
+}
+
+function reopenReviewHTML() {
+  if (!currentReopen) return "";
+  const target = currentReopen.target;
+  const link = caseLink(currentReopen.target_case_id, target?.code || "Предыдущая заявка");
+  const targetDetails = target ? " · " + esc(STATUS[target.status]) + " · " + fmtDate(target.missing_date) : "";
+  return '<div class="notice warning"><strong>Запрос на возобновление поиска</strong>' + link + targetDetails
+    + (currentReopen.state === "pending"
+      ? '<p>Сверьте личность и обстоятельства в обеих заявках. После одобрения предыдущая заявка вернётся на проверку с данными о новом исчезновении. Перед публикацией обновите сведения и проверьте согласие.</p><div class="actions">'
+        + btn("Возобновить поиск", "reviewReopen(true)") + btn("Отклонить запрос", "reviewReopen(false)", "outline") + "</div>"
+      : "<p>" + REOPEN_STATUS[currentReopen.state] + "</p>") + "</div>";
+}
+
+async function requestReopen() {
+  if (busy || !currentMatch?.can_reopen) return;
+  await runCaseAction("request_case_reopen", { p_case: current.id, p_target: currentMatch.id }, "Запрос отправлен координатору");
+}
+
+async function reviewReopen(approve) {
+  if (busy || currentReopen?.state !== "pending") return;
+  if (approve && !window.confirm("Вернуть предыдущую заявку на проверку с данными о новом исчезновении?")) return;
+  await runCaseAction("review_case_reopen", { p_case: current.id, p_approve: approve },
+    approve ? "Предыдущая заявка возвращена на проверку" : "Запрос отклонён");
+}
+
+function statisticsHTML() {
+  if (!caseStats) return "";
+  const s = caseStats;
+  const median = s.median_days == null ? "—" : new Intl.NumberFormat("ru").format(s.median_days);
+  const statsList = rows => '<dl class="case-stats">' + rows.map(([label, count]) =>
+    "<div><dt>" + esc(label) + "</dt><dd>" + esc(count) + "</dd></div>").join("") + "</dl>";
+  return '<h2>Статистика заявок</h2><div class="card">'
+    + '<label class="field" for="statsData">Данные для статистики</label><select id="statsData" onchange="changeStatsScope(this.value)">'
+    + '<option value="regular"' + (statsDemo ? "" : " selected") + '>Обычные заявки</option>'
+    + '<option value="demo"' + (statsDemo ? " selected" : "") + '>Учебные заявки</option></select>'
+    + statsList([["Всего заявок", s.total], ...Object.entries(STATUS).map(([key, label]) => [label, s.statuses[key] ?? 0]),
+      ["Подтверждённые обнаружения", s.recoveries], ["Медиана до обнаружения, дней", median]])
+    + "<h3>Заявки за последние 6 месяцев</h3>"
+    + statsList(s.months.map(r => [r.month, r.total]))
+    + "<h3>Районы последнего появления</h3>"
+    + (s.districts.length ? statsList(s.districts.map(r => [r.district || "Район не указан", r.total])) : '<p class="muted">Заявок пока нет</p>')
+    + "</div>";
+}
+
+async function changeStatsScope(value) {
+  if (busy) return;
+  setBusy(true);
+  const demo = value === "demo";
+  try {
+    const stats = await q(sb.rpc("coordinator_case_statistics", { p_demo: demo }));
+    if (page === "dashboard") {
+      caseStats = stats;
+      statsDemo = demo;
+    }
+  } catch (e) { toast(errText(e)); }
+  finally { setBusy(false); render(); }
+}
+
+function searchAreaHTML(c) {
+  if (c.status === "closed") return recoveryFormHTML(c);
+  if (!["new", "in_review", "needs_info", "published"].includes(c.status) || !currentSuggestion) return "";
+  const { sample_size, radius_km, landmarks } = currentSuggestion;
+  const headline = '<div class="notice"><strong>Рекомендуемая зона поиска</strong>';
+  if (!c.district || c.district === "Другой / неизвестно") return headline + "Укажите район последнего появления, чтобы сравнить случаи.</div>";
+  if (radius_km == null) return headline + "Недостаточно подтверждённых обнаружений для оценки. Подходящих случаев: " + esc(sample_size) + " из 5 необходимых.</div>";
+  return headline + "В 80% похожих случаев людей находили в пределах примерно " + esc(radius_km)
+    + " км по прямой от места последнего появления."
+    + (landmarks?.length ? "<br>Частые ориентиры: " + landmarks.map(esc).join(", ") + "." : "")
+    + "<br>Основано на " + esc(sample_size) + " случаях в том же районе с разницей в возрасте до 10 лет. Сверьте оценку с актуальными сведениями.</div>";
+}
+
+function recoveryFormHTML(c) {
+  const r = currentRecovery || {};
+  const coordinate = (key, label, limit) =>
+    '<div><label class="field" for="recovery-' + key + '">' + label + '</label><input required type="number" step="any" min="-' + limit
+    + '" max="' + limit + '" name="' + key + '" id="recovery-' + key + '" value="' + esc(r[key]) + '"></div>';
+  return '<details class="card"><summary><strong>' + (currentRecovery ? "Подтверждённое обнаружение" : "Записать подтверждённое обнаружение")
+    + '</strong></summary><form onsubmit="saveRecovery(event)"><p>Скопируйте координаты с карты в десятичных градусах. Укажите общественный ориентир, например парк или остановку.</p>'
+    + '<label class="field" for="recovery-date">Дата обнаружения</label><input required id="recovery-date" name="found_date" type="date" min="'
+    + esc(c.missing_date) + '" max="' + todayISO() + '" value="' + esc(r.found_date) + '">'
+    + '<div class="two">' + coordinate("last_seen_lat", "Последнее появление · широта", 90)
+    + coordinate("last_seen_lon", "Последнее появление · долгота", 180) + "</div>"
+    + '<div class="two">' + coordinate("found_lat", "Обнаружение · широта", 90)
+    + coordinate("found_lon", "Обнаружение · долгота", 180) + "</div>"
+    + '<label class="field" for="recovery-landmark">Общественный ориентир у места обнаружения</label>'
+    + '<input required id="recovery-landmark" name="landmark" maxlength="120" value="' + esc(r.landmark)
+    + '"><div class="actions"><button class="btn" type="submit">Сохранить обнаружение</button></div></form></details>';
+}
+
+async function saveRecovery(event) {
+  event.preventDefault();
+  if (busy || current?.status !== "closed") return;
+  const data = new FormData(event.currentTarget);
+  await runCaseAction("record_case_recovery", {
+    p_case: current.id, p_missing_date: current.missing_date, p_found_date: data.get("found_date"),
+    p_last_lat: Number(data.get("last_seen_lat")), p_last_lon: Number(data.get("last_seen_lon")),
+    p_found_lat: Number(data.get("found_lat")), p_found_lon: Number(data.get("found_lon")),
+    p_landmark: data.get("landmark").trim(),
+  }, "Обнаружение сохранено");
+}
+
+async function runCaseAction(rpc, args, successText) {
+  const id = current.id;
+  setBusy(true);
+  try {
+    await q(sb.rpc(rpc, args));
+    toast(successText);
+    if (current?.id === id) await loadCase(id);
+  } catch (e) { toast(errText(e)); }
+  finally { setBusy(false); render(); }
 }
 
 // --- «Я видел(а)» -------------------------------------------------------------
@@ -582,7 +751,7 @@ async function handleSighting(id) {
 }
 
 function ownDetail(c) {
-  return timeline(c) + "<h2>Запрос на уточнение</h2><form onsubmit=\"requestClarify(event)\"><label class=\"field\" for=\"clarification\">Что нужно исправить или добавить?</label><textarea id=\"clarification\" maxlength=\"2000\" required></textarea><div class=\"actions\"><button class=\"btn outline\">Отправить координатору</button></div></form>" + (currentRequests.length ? '<div class="card">' + currentRequests.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + " · " + (r.resolved_at ? "решено" : "ожидает ответа") + "</small></p>").join("") + "</div>" : "") + "<h2>Ваши данные</h2>" + summary(c, true);
+  return applicantMatchHTML() + timeline(c) + "<h2>Запрос на уточнение</h2><form onsubmit=\"requestClarify(event)\"><label class=\"field\" for=\"clarification\">Что нужно исправить или добавить?</label><textarea id=\"clarification\" maxlength=\"2000\" required></textarea><div class=\"actions\"><button class=\"btn outline\">Отправить координатору</button></div></form>" + (currentRequests.length ? '<div class="card">' + currentRequests.map(r => "<p>" + esc(r.message) + '<br><small class="muted">' + fmtDateTime(r.created_at) + " · " + (r.resolved_at ? "решено" : "ожидает ответа") + "</small></p>").join("") + "</div>" : "") + "<h2>Ваши данные</h2>" + summary(c, true);
 }
 
 function timeline(c) {

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { CaseMatch } from '@/components/case-match';
 import { Button, Muted, Screen } from '@/components/ui';
 import { colors } from '@/theme';
 import { tr } from '@/lib/i18n';
@@ -18,6 +19,7 @@ export default function SuccessScreen() {
             : tr('Номер {code}. Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».', { code: String(code) })}
         </Muted>
       </View>
+      {id ? <CaseMatch key={id} id={id} /> : null}
       {quick ? (
         <Button title={tr('Дополнить анкету сейчас')} onPress={() => router.replace({ pathname: '/complete/[id]', params: { id } })} style={{ marginBottom: 10 }} />
       ) : null}
