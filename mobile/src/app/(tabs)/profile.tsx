@@ -9,6 +9,7 @@ import { config } from '@/config';
 import { useAuth, type Profile } from '@/lib/auth';
 import { errText, q, supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function ProfileScreen() {
   const { session, profile } = useAuth();
@@ -16,9 +17,9 @@ export default function ProfileScreen() {
   if (!session) {
     return (
       <Screen brandHeader>
-        <H1>Профиль</H1>
-        <Sub>Войдите, чтобы подавать заявки и следить за их статусом.</Sub>
-        <Button title="Войти или зарегистрироваться" onPress={() => router.push('/login')} />
+        <H1>{tr('Профиль')}</H1>
+        <Sub>{tr('Войдите, чтобы подавать заявки и следить за их статусом.')}</Sub>
+        <Button title={tr('Войти или зарегистрироваться')} onPress={() => router.push('/login')} />
       </Screen>
     );
   }
@@ -38,7 +39,7 @@ function ProfileForm({ userId, email, profile }: { userId: string; email: string
     try {
       await q(supabase.from('profiles').update({ full_name: name.trim() || null, phone: phone.trim() || null }).eq('id', userId));
       await reloadProfile();
-      toast('Профиль сохранён');
+      toast(tr('Профиль сохранён'));
     } catch (e) {
       toast(errText(e));
     }
@@ -49,20 +50,20 @@ function ProfileForm({ userId, email, profile }: { userId: string; email: string
   return (
     <Screen brandHeader>
       <View style={s.box}>
-        <H1>Профиль</H1>
+        <H1>{tr('Профиль')}</H1>
         <Text style={s.email}>{email}</Text>
-        <Badge label={coordinator ? 'Координатор' : 'Заявитель'} status={coordinator ? 'published' : 'in_review'} />
+        <Badge label={coordinator ? tr('Координатор') : tr('Заявитель')} status={coordinator ? 'published' : 'in_review'} />
       </View>
       {coordinator ? (
-        <Notice title="Панель координатора">Проверка заявок и публикация ориентировок пока доступны в веб-версии IZDE.</Notice>
+        <Notice title={tr('Панель координатора')}>{tr('Проверка заявок и публикация ориентировок пока доступны в веб-версии IZDE.')}</Notice>
       ) : null}
-      <TextField label="Ваше имя" value={name} onChange={setName} placeholder="Фамилия Имя" autoComplete="name" />
-      <TextField label="Телефон" value={phone} onChange={setPhone} placeholder="+996 555 000 000" keyboardType="phone-pad" autoComplete="tel" />
-      <Button title="Сохранить" variant="outline" loading={saving} onPress={save} style={{ marginTop: 18 }} />
+      <TextField label={tr('Ваше имя')} value={name} onChange={setName} placeholder={tr('Фамилия Имя')} autoComplete="name" />
+      <TextField label={tr('Телефон')} value={phone} onChange={setPhone} placeholder="+996 555 000 000" keyboardType="phone-pad" autoComplete="tel" />
+      <Button title={tr('Сохранить')} variant="outline" loading={saving} onPress={save} style={{ marginTop: 18 }} />
       <View style={s.divider} />
-      <Button title="Выйти" icon="logout" variant="outline" onPress={signOut} />
+      <Button title={tr('Выйти')} icon="logout" variant="outline" onPress={signOut} />
       {config.demoMode ? (
-        <Muted style={{ marginTop: 18 }}>Это учебный прототип. Не вводите настоящие сведения о людях, номера телефонов или фотографии.</Muted>
+        <Muted style={{ marginTop: 18 }}>{tr('Это учебный прототип. Не вводите настоящие сведения о людях, номера телефонов или фотографии.')}</Muted>
       ) : null}
     </Screen>
   );

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { config } from '@/config';
+import { tr } from '@/lib/i18n';
 
 export const supabase = createClient(config.supabaseUrl, config.supabaseKey, {
   auth: {
@@ -33,15 +34,15 @@ export async function q<T>(promise: PromiseLike<{ data: T; error: unknown }>): P
 export function errText(e: unknown): string {
   const m = String((e as { message?: string })?.message ?? e ?? '');
   const known: [RegExp, string][] = [
-    [/Invalid login credentials/i, 'Неверный e-mail или пароль.'],
-    [/User already registered/i, 'Этот e-mail уже зарегистрирован. Войдите.'],
-    [/Email not confirmed/i, 'Подтвердите e-mail по ссылке из письма.'],
-    [/Password should be at least/i, 'Пароль должен быть не короче 6 символов.'],
-    [/rate limit|too many/i, 'Слишком много попыток. Подождите немного.'],
-    [/Network request failed|Failed to fetch|NetworkError|Load failed/i, 'Нет связи с сервером. Проверьте интернет.'],
-    [/JWT expired|invalid JWT/i, 'Сессия истекла. Войдите снова.'],
-    [/row-level security|permission denied/i, 'Недостаточно прав для этого действия.'],
+    [/Invalid login credentials/i, tr('Неверный e-mail или пароль.')],
+    [/User already registered/i, tr('Этот e-mail уже зарегистрирован. Войдите.')],
+    [/Email not confirmed/i, tr('Подтвердите e-mail по ссылке из письма.')],
+    [/Password should be at least/i, tr('Пароль должен быть не короче 6 символов.')],
+    [/rate limit|too many/i, tr('Слишком много попыток. Подождите немного.')],
+    [/Network request failed|Failed to fetch|NetworkError|Load failed/i, tr('Нет связи с сервером. Проверьте интернет.')],
+    [/JWT expired|invalid JWT/i, tr('Сессия истекла. Войдите снова.')],
+    [/row-level security|permission denied/i, tr('Недостаточно прав для этого действия.')],
   ];
   for (const [re, text] of known) if (re.test(m)) return text;
-  return m || 'Что-то пошло не так.';
+  return m || tr('Что-то пошло не так.');
 }

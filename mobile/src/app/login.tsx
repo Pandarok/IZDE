@@ -7,6 +7,7 @@ import { Button, LinkButton, Muted, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { errText } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -21,8 +22,8 @@ export default function LoginScreen() {
 
   const submit = async () => {
     setError('');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Введите e-mail.');
-    if (password.length < 6) return setError('Пароль должен быть не короче 6 символов.');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(tr('Введите e-mail.'));
+    if (password.length < 6) return setError(tr('Пароль должен быть не короче 6 символов.'));
     setBusy(true);
     try {
       if (signup) {
@@ -49,10 +50,10 @@ export default function LoginScreen() {
     return (
       <Screen>
         <View style={s.box}>
-          <Text style={s.title}>Проверьте почту</Text>
-          <Muted>Мы отправили письмо на {email.trim()}. Откройте ссылку из письма, затем войдите.</Muted>
+          <Text style={s.title}>{tr('Проверьте почту')}</Text>
+          <Muted>{tr('Мы отправили письмо на {email}. Откройте ссылку из письма, затем войдите.', { email: email.trim() })}</Muted>
         </View>
-        <Button title="Войти" onPress={() => { setCheckMail(false); setMode('signin'); }} />
+        <Button title={tr('Войти')} onPress={() => { setCheckMail(false); setMode('signin'); }} />
       </Screen>
     );
   }
@@ -64,18 +65,18 @@ export default function LoginScreen() {
           <Text style={s.brand}>
             izde<Text style={{ color: colors.accent }}>.</Text>
           </Text>
-          <Text style={s.title}>{signup ? 'Регистрация' : 'Вход'}</Text>
+          <Text style={s.title}>{signup ? tr('Регистрация') : tr('Вход')}</Text>
           <Muted style={{ textAlign: 'center' }}>
-            {next ? 'Чтобы подать заявку и следить за её статусом, войдите в аккаунт.' : 'Войдите, чтобы подавать заявки и следить за их статусом.'}
+            {next ? tr('Чтобы подать заявку и следить за её статусом, войдите в аккаунт.') : tr('Войдите, чтобы подавать заявки и следить за их статусом.')}
           </Muted>
         </View>
         <TextField testID="email" label="E-mail" value={email} onChange={setEmail} keyboardType="email-address" autoComplete="email" />
-        <TextField testID="password" label="Пароль" value={password} onChange={setPassword} secure autoComplete={signup ? 'new-password' : 'password'} />
-        {signup ? <Muted style={{ marginTop: 6 }}>Не меньше 6 символов.</Muted> : null}
+        <TextField testID="password" label={tr('Пароль')} value={password} onChange={setPassword} secure autoComplete={signup ? 'new-password' : 'password'} />
+        {signup ? <Muted style={{ marginTop: 6 }}>{tr('Не меньше 6 символов.')}</Muted> : null}
         <ErrorText text={error} />
-        <Button title={signup ? 'Зарегистрироваться' : 'Войти'} loading={busy} onPress={submit} style={{ marginTop: 20 }} />
+        <Button title={signup ? tr('Зарегистрироваться') : tr('Войти')} loading={busy} onPress={submit} style={{ marginTop: 20 }} />
         <LinkButton
-          title={signup ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}
+          title={signup ? tr('Уже есть аккаунт? Войти') : tr('Нет аккаунта? Зарегистрироваться')}
           onPress={() => { setMode(signup ? 'signin' : 'signup'); setError(''); }}
           style={{ marginTop: 14, alignSelf: 'center' }}
         />

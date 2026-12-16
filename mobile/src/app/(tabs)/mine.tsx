@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { fetchMyCases } from '@/lib/cases';
 import { resolvePhotos } from '@/lib/photos';
 import { useLoader } from '@/lib/use-loader';
+import { tr } from '@/lib/i18n';
 
 export default function MineScreen() {
   const { session } = useAuth();
@@ -21,22 +22,22 @@ export default function MineScreen() {
   if (!session) {
     return (
       <Screen brandHeader>
-        <H1>Мои заявки</H1>
-        <Sub>Войдите, чтобы подавать заявки и следить за их статусом.</Sub>
-        <Button title="Войти" onPress={() => router.push({ pathname: '/login', params: { next: '/mine' } })} />
+        <H1>{tr('Мои заявки')}</H1>
+        <Sub>{tr('Войдите, чтобы подавать заявки и следить за их статусом.')}</Sub>
+        <Button title={tr('Войти')} onPress={() => router.push({ pathname: '/login', params: { next: '/mine' } })} />
       </Screen>
     );
   }
 
   return (
     <Screen brandHeader refreshing={refreshing} onRefresh={refresh}>
-      <H1>Мои заявки</H1>
-      <Sub>Следите за результатами проверки.</Sub>
-      {loading ? <Loading /> : data?.length ? data.map(c => <CaseCard key={c.id} c={c} />) : <Empty>У вас пока нет заявок</Empty>}
-      <Button title="Подать заявку" icon="plus" onPress={() => router.push('/new/rules')} style={{ marginTop: 12 }} />
+      <H1>{tr('Мои заявки')}</H1>
+      <Sub>{tr('Следите за результатами проверки.')}</Sub>
+      {loading ? <Loading /> : data?.length ? data.map(c => <CaseCard key={c.id} c={c} />) : <Empty>{tr('У вас пока нет заявок')}</Empty>}
+      <Button title={tr('Подать заявку')} icon="plus" onPress={() => router.push('/new/rules')} style={{ marginTop: 12 }} />
       {data?.length ? (
         <Card style={{ marginTop: 16 }}>
-          <Muted>Потяните список вниз, чтобы обновить статусы.</Muted>
+          <Muted>{tr('Потяните список вниз, чтобы обновить статусы.')}</Muted>
         </Card>
       ) : null}
     </Screen>

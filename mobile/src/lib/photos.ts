@@ -7,6 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import type { ImageSourcePropType } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
+import { tr } from '@/lib/i18n';
 
 const BUCKET = 'case-photos';
 const MAX_SIDE = 1200;
@@ -61,7 +62,7 @@ export async function pickAndUpload(source: 'camera' | 'library', userId: string
   if (limit <= 0) return [];
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) throw new Error('Нет доступа к камере. Разрешите его в настройках телефона.');
+    if (!perm.granted) throw new Error(tr('Нет доступа к камере. Разрешите его в настройках телефона.'));
   }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],

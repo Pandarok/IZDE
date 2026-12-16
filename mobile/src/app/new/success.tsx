@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Muted, Screen } from '@/components/ui';
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function SuccessScreen() {
   const { id, code } = useLocalSearchParams<{ id: string; code: string }>();
@@ -10,13 +11,13 @@ export default function SuccessScreen() {
     <Screen brandHeader>
       <View style={s.box}>
         <Text style={s.check}>✓</Text>
-        <Text style={s.title}>Заявка отправлена</Text>
+        <Text style={s.title}>{tr('Заявка отправлена')}</Text>
         <Muted style={{ textAlign: 'center' }}>
-          Номер {code}. Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».
+          {tr('Номер {code}. Координатор проверит данные и подготовит ориентировку. Статус можно отслеживать в разделе «Заявки».', { code: String(code) })}
         </Muted>
       </View>
-      <Button title="Посмотреть статус" onPress={() => router.replace({ pathname: '/case/[id]', params: { id } })} />
-      <Button title="На главную" variant="outline" onPress={() => (router.canDismiss() ? router.dismissAll() : router.replace('/'))} style={{ marginTop: 10 }} />
+      <Button title={tr('Посмотреть статус')} onPress={() => router.replace({ pathname: '/case/[id]', params: { id } })} />
+      <Button title={tr('На главную')} variant="outline" onPress={() => (router.canDismiss() ? router.dismissAll() : router.replace('/'))} style={{ marginTop: 10 }} />
     </Screen>
   );
 }

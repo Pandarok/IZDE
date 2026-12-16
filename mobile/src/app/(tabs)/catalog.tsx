@@ -6,6 +6,7 @@ import { CaseCard, Empty, H1, Loading, Screen, Sub } from '@/components/ui';
 import { fetchPublished } from '@/lib/cases';
 import { resolvePhotos } from '@/lib/photos';
 import { useLoader } from '@/lib/use-loader';
+import { tr } from '@/lib/i18n';
 
 export default function CatalogScreen() {
   const [query, setQuery] = useState('');
@@ -21,18 +22,18 @@ export default function CatalogScreen() {
 
   return (
     <Screen brandHeader refreshing={refreshing} onRefresh={refresh}>
-      <H1>Ориентировки</H1>
-      <Sub>Опубликованные объявления о розыске.</Sub>
+      <H1>{tr('Ориентировки')}</H1>
+      <Sub>{tr('Опубликованные объявления о розыске.')}</Sub>
       <TextInput
-        accessibilityLabel="Поиск"
+        accessibilityLabel={tr('Поиск')}
         value={query}
         onChangeText={setQuery}
-        placeholder="Поиск по имени, номеру или месту"
+        placeholder={tr('Поиск по имени, номеру или месту')}
         placeholderTextColor="#9aa3aa"
         style={[fieldStyles.input, { marginBottom: 8 }]}
         clearButtonMode="while-editing"
       />
-      {loading ? <Loading /> : list.length ? list.map(c => <CaseCard key={c.id} c={c} />) : <Empty>Ничего не найдено</Empty>}
+      {loading ? <Loading /> : list.length ? list.map(c => <CaseCard key={c.id} c={c} />) : <Empty>{tr('Ничего не найдено')}</Empty>}
     </Screen>
   );
 }

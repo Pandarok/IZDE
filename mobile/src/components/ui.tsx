@@ -21,6 +21,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { config } from '@/config';
 import { STATUS, type CaseBase, type CaseStatus } from '@/lib/cases';
 import { ageText, category } from '@/lib/format';
+import { tr, useLang } from '@/lib/i18n';
 import { photoSource } from '@/lib/photos';
 import { colors, radius, webBottomGap } from '@/theme';
 
@@ -49,6 +50,7 @@ export function Screen({ children, brandHeader, refreshing, onRefresh }: ScreenP
 }
 
 function BrandHeader() {
+  const { lang, setLang } = useLang();
   return (
     <>
       <View style={styles.header}>
@@ -56,11 +58,23 @@ function BrandHeader() {
           <Text style={styles.brand}>
             izde<Text style={{ color: colors.accent }}>.</Text>
           </Text>
-          <Text style={styles.brandSub}>ПОИСК И ПОМОЩЬ</Text>
+          <Text style={styles.brandSub}>{tr('ПОИСК И ПОМОЩЬ')}</Text>
         </View>
-        <Pressable accessibilityLabel="Профиль" style={styles.iconBtn} onPress={() => router.navigate('/profile')}>
-          <Icon name="user" />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={lang === 'ru' ? 'Кыргызча' : 'По-русски'}
+            testID="lang"
+            style={styles.langBtn}
+            onPress={() => setLang(lang === 'ru' ? 'ky' : 'ru')}>
+            <Text style={[styles.langText, lang === 'ru' && styles.langOn]}>RU</Text>
+            <Text style={styles.langText}>·</Text>
+            <Text style={[styles.langText, lang === 'ky' && styles.langOn]}>KY</Text>
+          </Pressable>
+          <Pressable accessibilityLabel={tr('Профиль')} style={styles.iconBtn} onPress={() => router.navigate('/profile')}>
+            <Icon name="user" />
+          </Pressable>
+        </View>
       </View>
       {config.demoMode ? <DemoBanner /> : null}
     </>
@@ -71,7 +85,7 @@ export function DemoBanner() {
   return (
     <View style={styles.demo}>
       <Icon name="info" size={16} color="#59636a" />
-      <Text style={styles.demoText}>Учебный прототип · Только вымышленные данные</Text>
+      <Text style={styles.demoText}>{tr('Учебный прототип · Только вымышленные данные')}</Text>
     </View>
   );
 }
@@ -169,7 +183,7 @@ export function Badge({ status, label }: { status?: CaseStatus; label?: string }
   const [bg, fg] = map[tone];
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
-      <Text style={[styles.badgeText, { color: fg }]}>{label ?? (status ? STATUS[status] : '')}</Text>
+      <Text style={[styles.badgeText, { color: fg }]}>{label ?? (status ? tr(STATUS[status]) : '')}</Text>
     </View>
   );
 }
@@ -221,8 +235,9 @@ export function Summary({ rows }: { rows: [string, string][] }) {
     <View>
       {rows.map(([label, value], i) => (
         <View key={label} style={[styles.summaryRow, i === rows.length - 1 && { borderBottomWidth: 0 }]}>
-          <Text style={styles.summaryLabel}>{label}</Text>
-          <Text style={styles.summaryValue}>{value || 'Не указано'}</Text>
+          <Text style={styles.summaryLabel}>{tr(label)}</Text>
+          {/* Варианты из справочников (пол, «Нет сведений»…) переводятся; свободный текст остаётся как есть. */}
+          <Text style={styles.summaryValue}>{value ? tr(value) : tr('Не указано')}</Text>
         </View>
       ))}
     </View>
@@ -235,6 +250,10 @@ export const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   brand: { fontSize: 35, fontWeight: '900', letterSpacing: -2.5, color: colors.ink, lineHeight: 38 },
   brandSub: { fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.muted, marginTop: 4 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  langBtn: { flexDirection: 'row', gap: 4, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 12 },
+  langText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  langOn: { color: colors.accentDark },
   iconBtn: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 10, borderRadius: 12 },
   demo: { flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.demoBg, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 7, marginBottom: 14 },
   demoText: { color: '#59636a', fontSize: 12, flex: 1 },

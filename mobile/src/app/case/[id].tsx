@@ -23,6 +23,7 @@ import { resolvePhotos } from '@/lib/photos';
 import { errText } from '@/lib/supabase';
 import { useLoader } from '@/lib/use-loader';
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function CaseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,7 +38,7 @@ export default function CaseScreen() {
   const { data, loading, refreshing, refresh, reload } = useLoader(load);
 
   if (loading) return <Screen><Loading /></Screen>;
-  if (!data) return <Screen><Empty>Заявка не найдена или у вас нет к ней доступа</Empty></Screen>;
+  if (!data) return <Screen><Empty>{tr('Заявка не найдена или у вас нет к ней доступа')}</Empty></Screen>;
   const c = data.data;
 
   return (
@@ -48,7 +49,7 @@ export default function CaseScreen() {
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={s.overline}>{c.code}</Text>
           <Text style={s.name}>{c.full_name}</Text>
-          <Muted>{c.birth_year} г. р. · {category(c)} · {ageText(c)}</Muted>
+          <Muted>{tr('{year} г. р.', { year: c.birth_year })} · {category(c)} · {ageText(c)}</Muted>
           <Badge status={c.status} />
         </View>
       </View>
@@ -89,11 +90,13 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
     const url = config.websiteUrl
       ? new URL(`case/${encodeURIComponent(c.id)}`, config.websiteUrl).href
       : browser ? window.location.origin + window.location.pathname : '';
-    const prefix = config.demoMode || c.is_demo ? 'Учебная ориентировка IZDE' : 'Ориентировка IZDE';
+    const prefix = config.demoMode || c.is_demo ? tr('Учебная ориентировка IZDE') : tr('Ориентировка IZDE');
     try {
       if (!browser && !url) {
         // Адрес сайта не задан: ссылку дать нельзя, поэтому отправляем текст ориентировки.
-        const text = `Внимание, розыск! ${c.full_name}, ${c.birth_year} г. р. Пропал(а) ${fmtDate(c.missing_date)}, ${c.place}. Видели этого человека? Звоните ${config.hotline}.`;
+        const text = tr('Внимание, розыск! {name}, {year} г. р. Пропал(а) {date}, {place}. Видели этого человека? Звоните {hotline}.', {
+          name: c.full_name, year: c.birth_year, date: fmtDate(c.missing_date), place: c.place, hotline: config.hotline,
+        });
         await Share.share({ message: config.demoMode || c.is_demo ? `${prefix} · ${c.code}\n${text}` : text });
       } else if (!browser) {
         await Share.share({ message: [`${prefix} · ${c.code}`, url].filter(Boolean).join('\n') });
@@ -101,29 +104,29 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
         await navigator.share({ title: `${prefix} · ${c.code}`, url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast('Ссылка скопирована');
+        toast(tr('Ссылка скопирована'));
       }
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') toast('Не удалось поделиться ориентировкой.');
+      if ((e as Error)?.name !== 'AbortError') toast(tr('Не удалось поделиться ориентировкой.'));
     }
   };
 
   return (
     <>
-      <Notice title="Видели этого человека?" icon="phone">
-        <Text style={{ color: colors.peachText, fontSize: 15 }}>Сразу звоните в милицию.</Text>
+      <Notice title={tr('Видели этого человека?')} icon="phone">
+        <Text style={{ color: colors.peachText, fontSize: 15 }}>{tr('Сразу звоните в милицию.')}</Text>
       </Notice>
-      <Button title={`Позвонить ${config.hotline}`} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
-      <Button title="Поделиться ориентировкой" icon="share" variant="outline" onPress={share} style={{ marginTop: 10 }} />
+      <Button title={tr('Позвонить {hotline}', { hotline: config.hotline })} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
+      <Button title={tr('Поделиться ориентировкой')} icon="share" variant="outline" onPress={share} style={{ marginTop: 10 }} />
       {poster && poster !== failedPoster ? (
-        <Image source={{ uri: poster }} style={s.poster} resizeMode="contain" onError={() => setFailedPoster(poster)} accessibilityLabel="Ориентировка" />
+        <Image source={{ uri: poster }} style={s.poster} resizeMode="contain" onError={() => setFailedPoster(poster)} accessibilityLabel={tr('Ориентировка')} />
       ) : null}
-      <H2>Обстоятельства</H2>
+      <H2>{tr('Обстоятельства')}</H2>
       <Card>
         <Summary rows={rows(c, PUBLIC_FIELDS)} />
         <Photos paths={c.photo_paths} />
       </Card>
-      {config.demoMode || c.is_demo ? <Muted>Учебное объявление. Не распространяйте как реальный розыск.</Muted> : null}
+      {config.demoMode || c.is_demo ? <Muted>{tr('Учебное объявление. Не распространяйте как реальный розыск.')}</Muted> : null}
     </>
   );
 }
@@ -148,7 +151,7 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
     try {
       await sendClarification(c.id, message);
       setMessage('');
-      toast('Запрос отправлен координатору');
+      toast(tr('Запрос отправлен координатору'));
       onChanged();
     } catch (e) {
       toast(errText(e));
@@ -162,28 +165,28 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
       {events.length ? (
         <Card>
           {events.map(ev => (
-            <P key={ev.id}>{fmtDateTime(ev.created_at)} — {STATUS[ev.to_status]}</P>
+            <P key={ev.id}>{fmtDateTime(ev.created_at)} — {tr(STATUS[ev.to_status])}</P>
           ))}
         </Card>
       ) : null}
 
-      <H2>Запрос на уточнение</H2>
-      <TextField label="Что нужно исправить или добавить?" value={message} onChange={setMessage} multiline testID="clarification" />
-      <Button title="Отправить координатору" variant="outline" loading={sending} disabled={!message.trim()} onPress={send} style={{ marginTop: 12 }} />
+      <H2>{tr('Запрос на уточнение')}</H2>
+      <TextField label={tr('Что нужно исправить или добавить?')} value={message} onChange={setMessage} multiline testID="clarification" />
+      <Button title={tr('Отправить координатору')} variant="outline" loading={sending} disabled={!message.trim()} onPress={send} style={{ marginTop: 12 }} />
       {requests.length ? (
         <Card style={{ marginTop: 12 }}>
           {requests.map(r => (
             <View key={r.id} style={{ marginBottom: 8 }}>
               <P>{r.message}</P>
-              <Muted>{fmtDateTime(r.created_at)} · {r.resolved_at ? 'решено' : 'ожидает ответа'}</Muted>
+              <Muted>{fmtDateTime(r.created_at)} · {r.resolved_at ? tr('решено') : tr('ожидает ответа')}</Muted>
             </View>
           ))}
         </Card>
       ) : null}
 
-      <H2>Ваши данные</H2>
+      <H2>{tr('Ваши данные')}</H2>
       <Card>
-        <Summary rows={[...rows(c), ['Согласие на публикацию', c.consent_publication ? 'Да' : 'Нет']]} />
+        <Summary rows={[...rows(c), [tr('Согласие на публикацию'), c.consent_publication ? tr('Да') : tr('Нет')]]} />
         <Photos paths={c.photo_paths} />
       </Card>
     </>
@@ -192,11 +195,11 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
 
 function Timeline({ status }: { status: CaseStatus }) {
   const order: CaseStatus[] = ['new', 'in_review', 'published', 'closed'];
-  const labels = ['Заявка получена', 'Проверка координатором', 'Ориентировка опубликована', 'Поиск завершён'];
+  const labels = [tr('Заявка получена'), tr('Проверка координатором'), tr('Ориентировка опубликована'), tr('Поиск завершён')];
   const idx = order.indexOf(status);
   return (
     <Card>
-      <H2 style={{ marginTop: 0 }}>Статус обращения</H2>
+      <H2 style={{ marginTop: 0 }}>{tr('Статус обращения')}</H2>
       {labels.map((label, i) => (
         <View key={label} style={s.tlRow}>
           <View style={[s.dot, i < idx && { backgroundColor: colors.green }, i === idx && { backgroundColor: colors.accent }]} />

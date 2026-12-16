@@ -5,6 +5,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 
 import { ErrorText, Label, fieldStyles } from '@/components/field-base';
 import { fmtDate, todayISO } from '@/lib/format';
+import { tr } from '@/lib/i18n';
 
 type Props = { label: string; mode: 'date' | 'time'; value: string; onChange: (v: string) => void; error?: string };
 
@@ -51,7 +52,7 @@ export function DateField({ label, mode, value, onChange, error }: Props) {
       <Label text={label} required error={error} />
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open} style={[fieldStyles.picker, error ? { borderColor: '#a93d35' } : null]}>
         <Text style={[fieldStyles.pickerText, !value && { color: '#9aa3aa' }]}>
-          {value ? (mode === 'date' ? fmtDate(value) : value.slice(0, 5)) : mode === 'date' ? 'Выберите дату' : 'Выберите время'}
+          {value ? (mode === 'date' ? fmtDate(value) : value.slice(0, 5)) : mode === 'date' ? tr('Выберите дату') : tr('Выберите время')}
         </Text>
       </Pressable>
       <ErrorText text={error} />

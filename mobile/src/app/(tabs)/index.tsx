@@ -9,6 +9,7 @@ import { fetchPublished } from '@/lib/cases';
 import { resolvePhotos } from '@/lib/photos';
 import { useLoader } from '@/lib/use-loader';
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function HomeScreen() {
   const load = useCallback(async () => {
@@ -22,27 +23,27 @@ export default function HomeScreen() {
     <Screen brandHeader refreshing={refreshing} onRefresh={refresh}>
       <View style={s.hero}>
         <View style={s.heroRing} />
-        <Text style={s.overline}>БИШКЕК · ПОМОЩЬ БЛИЗКИМ</Text>
-        <Text style={s.heroTitle}>Вместе найдём близких</Text>
-        <Text style={s.heroText}>Подайте заявку и помогите координаторам быстрее подготовить ориентировку.</Text>
-        <Button title="Подать заявку" icon="plus" onPress={() => router.push('/new/rules')} />
+        <Text style={s.overline}>{tr('БИШКЕК · ПОМОЩЬ БЛИЗКИМ')}</Text>
+        <Text style={s.heroTitle}>{tr('Вместе найдём близких')}</Text>
+        <Text style={s.heroText}>{tr('Подайте заявку и помогите координаторам быстрее подготовить ориентировку.')}</Text>
+        <Button title={tr('Подать заявку')} icon="plus" onPress={() => router.push('/new/rules')} />
       </View>
 
       <View style={s.two}>
-        <Quick icon="search" title="Ориентировки" sub="Активные поиски" onPress={() => router.navigate('/catalog')} />
-        <Quick icon="list" title="Мои заявки" sub="Проверка статуса" onPress={() => router.navigate('/mine')} />
+        <Quick icon="search" title={tr('Ориентировки')} sub={tr('Активные поиски')} onPress={() => router.navigate('/catalog')} />
+        <Quick icon="list" title={tr('Мои заявки')} sub={tr('Проверка статуса')} onPress={() => router.navigate('/mine')} />
       </View>
 
       <View style={s.sectionTitle}>
-        <H2>Активные поиски</H2>
+        <H2>{tr('Активные поиски')}</H2>
         <Pressable accessibilityRole="button" onPress={() => router.navigate('/catalog')}>
-          <Text style={s.all}>Все</Text>
+          <Text style={s.all}>{tr('Все')}</Text>
         </Pressable>
       </View>
-      {loading ? <Loading /> : data?.length ? data.slice(0, 5).map(c => <CaseCard key={c.id} c={c} />) : <Empty>Сейчас нет опубликованных ориентировок</Empty>}
+      {loading ? <Loading /> : data?.length ? data.slice(0, 5).map(c => <CaseCard key={c.id} c={c} />) : <Empty>{tr('Сейчас нет опубликованных ориентировок')}</Empty>}
 
-      <Notice title="Сначала — заявление в милицию" icon="shield">
-        {`Без зарегистрированного заявления SOB.KG не принимает обращение на розыск. Экстренный номер милиции — ${config.hotline}.`}
+      <Notice title={tr('Сначала — заявление в милицию')} icon="shield">
+        {tr('Без зарегистрированного заявления SOB.KG не принимает обращение на розыск. Экстренный номер милиции — {hotline}.', { hotline: config.hotline })}
       </Notice>
     </Screen>
   );

@@ -4,6 +4,7 @@ import { Pressable, Text, View, type KeyboardTypeOptions } from 'react-native';
 
 import { DateField } from '@/components/date-field';
 import { ErrorText, Label, TextField, fieldStyles } from '@/components/field-base';
+import { tr } from '@/lib/i18n';
 import { Icon } from '@/components/icon';
 import type { FieldDef } from '@/lib/cases';
 import { colors } from '@/theme';
@@ -27,7 +28,7 @@ export function ChoiceField({ label, options, value, onChange, error, required }
               aria-checked={on}
               onPress={() => onChange(o)}
               style={[fieldStyles.chip, on && fieldStyles.chipOn]}>
-              <Text style={[fieldStyles.chipText, on && { color: colors.white }]}>{o}</Text>
+              <Text style={[fieldStyles.chipText, on && { color: colors.white }]}>{tr(o)}</Text>
             </Pressable>
           );
         })}
@@ -53,16 +54,18 @@ export function CheckRow({ label, checked, onChange }: { label: string; checked:
 
 /** Поле анкеты по его описанию из STEPS. */
 export function FormField({ def, value, onChange, error }: { def: FieldDef; value: string; onChange: (v: string) => void; error?: string }) {
-  if (def.kind === 'choice') return <ChoiceField label={def.label} options={def.options ?? []} value={value} onChange={onChange} error={error} required />;
-  if (def.kind === 'date' || def.kind === 'time') return <DateField label={def.label} mode={def.kind} value={value} onChange={onChange} error={error} />;
+  // Подписи и варианты переводятся при показе; в базу уходит русское значение варианта.
+  const label = tr(def.label);
+  if (def.kind === 'choice') return <ChoiceField label={label} options={def.options ?? []} value={value} onChange={onChange} error={error} required />;
+  if (def.kind === 'date' || def.kind === 'time') return <DateField label={label} mode={def.kind} value={value} onChange={onChange} error={error} />;
   const keyboard: KeyboardTypeOptions | undefined = def.kind === 'tel' ? 'phone-pad' : def.kind === 'number' ? 'number-pad' : undefined;
   return (
     <TextField
       testID={'f-' + def.key}
-      label={def.label}
+      label={label}
       value={value}
       onChange={onChange}
-      placeholder={def.hint}
+      placeholder={def.hint ? tr(def.hint) : undefined}
       multiline={def.kind === 'textarea'}
       keyboardType={keyboard}
       autoComplete={def.kind === 'tel' ? 'tel' : 'off'}

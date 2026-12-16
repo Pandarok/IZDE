@@ -1,17 +1,18 @@
 // Заявки: типы, справочники, поля формы и запросы к Supabase.
 // Поля совпадают со столбцами таблицы public.cases (см. supabase/migrations).
 
+import { tx } from '@/lib/i18n';
 import { supabase, q } from '@/lib/supabase';
 
 export type CaseStatus = 'new' | 'in_review' | 'needs_info' | 'published' | 'closed' | 'rejected';
 
 export const STATUS: Record<CaseStatus, string> = {
-  new: 'Новая',
-  in_review: 'На проверке',
-  needs_info: 'Требуется уточнение',
-  published: 'Опубликована',
-  closed: 'Поиск завершён',
-  rejected: 'Отклонена',
+  new: tx('Новая'),
+  in_review: tx('На проверке'),
+  needs_info: tx('Требуется уточнение'),
+  published: tx('Опубликована'),
+  closed: tx('Поиск завершён'),
+  rejected: tx('Отклонена'),
 };
 
 /** Общие поля заявки и публичной ориентировки. */
@@ -65,74 +66,74 @@ export type FieldKind = 'text' | 'tel' | 'number' | 'textarea' | 'choice' | 'dat
 export type FieldDef = { key: string; label: string; kind: FieldKind; hint?: string; options?: string[] };
 export type StepDef = { title: string; sub: string; fields: FieldDef[] };
 
-export const DISTRICTS = ['Ленинский', 'Октябрьский', 'Первомайский', 'Свердловский', 'Другой / неизвестно'];
-export const HEALTH = ['Нет', 'Неизвестно', 'Деменция / нарушения памяти', 'Особенности развития', 'Психическое заболевание', 'Другое'];
+export const DISTRICTS = [tx('Ленинский'), tx('Октябрьский'), tx('Первомайский'), tx('Свердловский'), tx('Другой / неизвестно')];
+export const HEALTH = [tx('Нет'), tx('Неизвестно'), tx('Деменция / нарушения памяти'), tx('Особенности развития'), tx('Психическое заболевание'), tx('Другое')];
 
 export const STEPS: StepDef[] = [
   {
-    title: 'Заявление в милиции',
-    sub: 'Данные из зарегистрированного заявления.',
+    title: tx('Заявление в милиции'),
+    sub: tx('Данные из зарегистрированного заявления.'),
     fields: [
-      { key: 'erpp_number', label: 'Регистрационный номер ЕРПП', kind: 'text', hint: 'Номер из талона-уведомления' },
-      { key: 'investigator_name', label: 'Ф.И.О. следователя', kind: 'text', hint: 'Фамилия Имя Отчество' },
-      { key: 'investigator_phone', label: 'Телефон следователя', kind: 'tel', hint: '+996 555 000 000' },
-      { key: 'investigator_district', label: 'Район следователя', kind: 'choice', options: DISTRICTS },
+      { key: 'erpp_number', label: tx('Регистрационный номер ЕРПП'), kind: 'text', hint: tx('Номер из талона-уведомления') },
+      { key: 'investigator_name', label: tx('Ф.И.О. следователя'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
+      { key: 'investigator_phone', label: tx('Телефон следователя'), kind: 'tel', hint: '+996 555 000 000' },
+      { key: 'investigator_district', label: tx('Район следователя'), kind: 'choice', options: DISTRICTS },
     ],
   },
   {
-    title: 'Данные пропавшего',
-    sub: 'Введите информацию о человеке.',
+    title: tx('Данные пропавшего'),
+    sub: tx('Введите информацию о человеке.'),
     fields: [
-      { key: 'full_name', label: 'Ф.И.О. пропавшего', kind: 'text', hint: 'Фамилия Имя Отчество' },
-      { key: 'birth_year', label: 'Год рождения', kind: 'number', hint: '1980' },
-      { key: 'gender', label: 'Пол', kind: 'choice', options: ['Женский', 'Мужской', 'Не указано'] },
+      { key: 'full_name', label: tx('Ф.И.О. пропавшего'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
+      { key: 'birth_year', label: tx('Год рождения'), kind: 'number', hint: '1980' },
+      { key: 'gender', label: tx('Пол'), kind: 'choice', options: [tx('Женский'), tx('Мужской'), tx('Не указано')] },
     ],
   },
   {
-    title: 'Обстоятельства исчезновения',
-    sub: 'Когда и где человека видели в последний раз?',
+    title: tx('Обстоятельства исчезновения'),
+    sub: tx('Когда и где человека видели в последний раз?'),
     fields: [
-      { key: 'missing_date', label: 'Дата исчезновения', kind: 'date' },
-      { key: 'missing_time', label: 'Время исчезновения', kind: 'time' },
-      { key: 'place', label: 'Место исчезновения', kind: 'text', hint: 'Город, улица, ориентир' },
-      { key: 'destination', label: 'Куда направлялся человек?', kind: 'textarea', hint: 'Если неизвестно, укажите это' },
+      { key: 'missing_date', label: tx('Дата исчезновения'), kind: 'date' },
+      { key: 'missing_time', label: tx('Время исчезновения'), kind: 'time' },
+      { key: 'place', label: tx('Место исчезновения'), kind: 'text', hint: tx('Город, улица, ориентир') },
+      { key: 'destination', label: tx('Куда направлялся человек?'), kind: 'textarea', hint: tx('Если неизвестно, укажите это') },
     ],
   },
   {
-    title: 'Внешность и одежда',
-    sub: 'Укажите известные приметы.',
+    title: tx('Внешность и одежда'),
+    sub: tx('Укажите известные приметы.'),
     fields: [
-      { key: 'height', label: 'Рост (см)', kind: 'text', hint: '165 или неизвестно' },
-      { key: 'weight', label: 'Вес (кг)', kind: 'text', hint: '65 или неизвестно' },
-      { key: 'build', label: 'Телосложение', kind: 'choice', options: ['Худощавое', 'Среднее', 'Плотное', 'Неизвестно'] },
-      { key: 'marks', label: 'Особые приметы', kind: 'textarea', hint: 'Шрамы, татуировки или нет сведений' },
-      { key: 'clothes', label: 'Во что был одет(а)', kind: 'textarea', hint: 'Одежда, обувь, аксессуары' },
+      { key: 'height', label: tx('Рост (см)'), kind: 'text', hint: tx('165 или неизвестно') },
+      { key: 'weight', label: tx('Вес (кг)'), kind: 'text', hint: tx('65 или неизвестно') },
+      { key: 'build', label: tx('Телосложение'), kind: 'choice', options: [tx('Худощавое'), tx('Среднее'), tx('Плотное'), tx('Неизвестно')] },
+      { key: 'marks', label: tx('Особые приметы'), kind: 'textarea', hint: tx('Шрамы, татуировки или нет сведений') },
+      { key: 'clothes', label: tx('Во что был одет(а)'), kind: 'textarea', hint: tx('Одежда, обувь, аксессуары') },
     ],
   },
   {
-    title: 'Особенности здоровья',
-    sub: 'Видят только вы и координатор. В ориентировку не попадает.',
+    title: tx('Особенности здоровья'),
+    sub: tx('Видят только вы и координатор. В ориентировку не попадает.'),
     fields: [
-      { key: 'health', label: 'Особенности здоровья', kind: 'choice', options: HEALTH },
-      { key: 'health_note', label: 'Уточнение', kind: 'textarea', hint: 'Нет / неизвестно / описание' },
-      { key: 'legal_capacity', label: 'Признан(а) недееспособным(ой)', kind: 'choice', options: ['Да', 'Нет', 'Неизвестно'] },
-      { key: 'disability_group', label: 'Группа инвалидности', kind: 'choice', options: ['Нет', 'I', 'II', 'III', 'Неизвестно'] },
+      { key: 'health', label: tx('Особенности здоровья'), kind: 'choice', options: HEALTH },
+      { key: 'health_note', label: tx('Уточнение'), kind: 'textarea', hint: tx('Нет / неизвестно / описание') },
+      { key: 'legal_capacity', label: tx('Признан(а) недееспособным(ой)'), kind: 'choice', options: [tx('Да'), tx('Нет'), tx('Неизвестно')] },
+      { key: 'disability_group', label: tx('Группа инвалидности'), kind: 'choice', options: [tx('Нет'), 'I', 'II', 'III', tx('Неизвестно')] },
     ],
   },
   {
-    title: 'Фото и контакты',
-    sub: 'Добавьте 2–3 фотографии: портрет и в полный рост.',
+    title: tx('Фото и контакты'),
+    sub: tx('Добавьте 2–3 фотографии: портрет и в полный рост.'),
     fields: [
-      { key: 'missing_phones', label: 'Номера телефонов пропавшего', kind: 'text', hint: 'Нет сведений' },
-      { key: 'social_links', label: 'Ссылки на соцсети', kind: 'textarea', hint: 'Нет сведений' },
+      { key: 'missing_phones', label: tx('Номера телефонов пропавшего'), kind: 'text', hint: tx('Нет сведений') },
+      { key: 'social_links', label: tx('Ссылки на соцсети'), kind: 'textarea', hint: tx('Нет сведений') },
     ],
   },
   {
-    title: 'Заявитель и согласие',
-    sub: 'Проверьте контактную информацию.',
+    title: tx('Заявитель и согласие'),
+    sub: tx('Проверьте контактную информацию.'),
     fields: [
-      { key: 'applicant_name', label: 'Ф.И.О. заявителя', kind: 'text', hint: 'Фамилия Имя Отчество' },
-      { key: 'applicant_phone', label: 'Телефон заявителя', kind: 'tel', hint: '+996 555 000 000' },
+      { key: 'applicant_name', label: tx('Ф.И.О. заявителя'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
+      { key: 'applicant_phone', label: tx('Телефон заявителя'), kind: 'tel', hint: '+996 555 000 000' },
     ],
   },
 ];

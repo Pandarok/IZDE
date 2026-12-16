@@ -6,45 +6,51 @@ import { useEffect } from 'react';
 import { ToastProvider } from '@/components/toast';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { DraftProvider } from '@/lib/draft';
+import { LangProvider, tr, useLang } from '@/lib/i18n';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <DraftProvider>
-        <ToastProvider>
-          <RootStack />
-        </ToastProvider>
-      </DraftProvider>
-    </AuthProvider>
+    <LangProvider>
+      <AuthProvider>
+        <DraftProvider>
+          <ToastProvider>
+            <RootStack />
+          </ToastProvider>
+        </DraftProvider>
+      </AuthProvider>
+    </LangProvider>
   );
 }
 
 function RootStack() {
   const { loading } = useAuth();
+  const { lang, ready } = useLang();
   useEffect(() => {
-    if (!loading) SplashScreen.hideAsync();
-  }, [loading]);
-  if (loading) return null; // заставка видна, пока читаем сохранённый вход
+    if (!loading && ready) SplashScreen.hideAsync();
+  }, [loading, ready]);
+  if (loading || !ready) return null; // заставка видна, пока читаем сохранённый вход и язык
 
   return (
     <>
       <StatusBar style="dark" />
+      {/* key: при смене языка экраны создаются заново и берут новые тексты. */}
       <Stack
+        key={lang}
         screenOptions={{
           headerTintColor: colors.ink,
           headerStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
-          headerBackTitle: 'Назад',
+          headerBackTitle: tr('Назад'),
           contentStyle: { backgroundColor: colors.bg },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'IZDE' }} />
-        <Stack.Screen name="case/[id]" options={{ title: 'Ориентировка' }} />
-        <Stack.Screen name="login" options={{ title: 'Вход' }} />
-        <Stack.Screen name="new/rules" options={{ title: 'Новая заявка' }} />
-        <Stack.Screen name="new/form" options={{ title: 'Новая заявка' }} />
+        <Stack.Screen name="case/[id]" options={{ title: tr('Ориентировка') }} />
+        <Stack.Screen name="login" options={{ title: tr('Вход') }} />
+        <Stack.Screen name="new/rules" options={{ title: tr('Новая заявка') }} />
+        <Stack.Screen name="new/form" options={{ title: tr('Новая заявка') }} />
         <Stack.Screen name="new/success" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
     </>
