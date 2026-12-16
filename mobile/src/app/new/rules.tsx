@@ -15,15 +15,16 @@ export default function RulesScreen() {
   const started = draft.step > 0 || Object.keys(draft.values).length > 0 || draft.photoPaths.length > 0;
   const ready = draft.policeConfirmed && draft.rulesAccepted;
 
-  const next = () => {
-    if (session) router.push('/new/form');
-    else router.push({ pathname: '/login', params: { next: '/new/form' } });
+  const go = (path: '/new/form' | '/new/quick') => {
+    if (session) router.push(path);
+    else router.push({ pathname: '/login', params: { next: path } });
   };
+  const next = () => go('/new/form');
 
   return (
     <Screen>
       {started ? (
-        <Notice title={tr('У вас есть незаполненная заявка')}>
+        <Notice title={tr('У вас есть незаполненная подробная анкета')}>
           <LinkButton title={tr('Продолжить заполнение')} onPress={next} />
           <LinkButton title={tr('Начать заново')} onPress={reset} />
         </Notice>
@@ -52,7 +53,13 @@ export default function RulesScreen() {
       ) : null}
       <CheckRow label={tr('Заявление зарегистрировано в милиции')} checked={draft.policeConfirmed} onChange={v => update({ policeConfirmed: v })} />
       <CheckRow label={tr('Я ознакомился(ась) с правилами')} checked={draft.rulesAccepted} onChange={v => update({ rulesAccepted: v })} />
-      <Button title={tr('Продолжить')} disabled={!ready} onPress={next} style={{ marginTop: 12 }} />
+      <H2>{tr('Как подать заявку')}</H2>
+      <Card>
+        <P>{tr('Быстрая заявка — 2 шага: кого ищем, где видели в последний раз и ваш телефон. Координатор сразу увидит её.')}</P>
+        <P>{tr('Подробная анкета — 7 шагов. Без неё ориентировку не опубликуют, но её можно дополнить позже.')}</P>
+      </Card>
+      <Button title={tr('Быстрая заявка · 2 шага')} disabled={!ready} onPress={() => go('/new/quick')} style={{ marginTop: 12 }} />
+      <Button title={tr('Подробная анкета · 7 шагов')} variant="outline" disabled={!ready} onPress={() => go('/new/form')} style={{ marginTop: 10 }} />
     </Screen>
   );
 }

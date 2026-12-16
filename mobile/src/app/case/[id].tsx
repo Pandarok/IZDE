@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -159,8 +159,21 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
     setSending(false);
   };
 
+  const quick = c.kind === 'quick';
+  const canComplete = quick && ['new', 'in_review', 'needs_info'].includes(c.status);
+  // В быстрой заявке большинство полей ещё пустые — показываем только заполненные.
+  const answers = quick ? rows(c).filter(([, v]) => v) : rows(c);
+
   return (
     <>
+      {canComplete ? (
+        <Notice title={tr('Быстрая заявка')} tone="warning" icon="info">
+          <Text style={{ color: colors.warningText, fontSize: 15, lineHeight: 21, marginBottom: 10 }}>
+            {tr('Чтобы координатор мог опубликовать ориентировку, дополните подробную анкету: данные заявления в милиции, приметы и 2–3 фото.')}
+          </Text>
+          <Button title={tr('Дополнить анкету')} onPress={() => router.push({ pathname: '/complete/[id]', params: { id: c.id } })} />
+        </Notice>
+      ) : null}
       <Timeline status={c.status} />
       {events.length ? (
         <Card>
@@ -186,7 +199,7 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
 
       <H2>{tr('Ваши данные')}</H2>
       <Card>
-        <Summary rows={[...rows(c), [tr('Согласие на публикацию'), c.consent_publication ? tr('Да') : tr('Нет')]]} />
+        <Summary rows={[...answers, [tr('Согласие на публикацию'), c.consent_publication ? tr('Да') : tr('Нет')]]} />
         <Photos paths={c.photo_paths} />
       </Card>
     </>

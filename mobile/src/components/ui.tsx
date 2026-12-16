@@ -222,7 +222,10 @@ export function CaseCard({ c }: { c: CaseBase }) {
         <Text style={styles.muted}>
           {c.code} · {category(c)} · {ageText(c)}
         </Text>
-        <Badge status={c.status} />
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          <Badge status={c.status} />
+          {c.kind === 'quick' ? <Badge label={tr('Быстрая заявка')} /> : null}
+        </View>
       </View>
       <Icon name="next" color={colors.muted} />
     </Pressable>

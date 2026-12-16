@@ -34,11 +34,18 @@ export type CaseBase = {
   clothes: string;
   photo_paths: string[];
   poster_path?: string | null;
+  /** Район Бишкека (пусто — не указан). */
+  district: string;
+  /** quick — быстрая заявка, ждёт подробной анкеты. В опубликованных всегда full. */
+  kind?: CaseKind;
   is_demo: boolean;
 };
 
+export type CaseKind = 'quick' | 'full';
+
 /** Полная заявка: видят только автор и координаторы. */
 export type Case = CaseBase & {
+  kind: CaseKind;
   applicant_id: string | null;
   erpp_number: string;
   investigator_name: string;
@@ -96,6 +103,7 @@ export const STEPS: StepDef[] = [
       { key: 'missing_date', label: tx('Дата исчезновения'), kind: 'date' },
       { key: 'missing_time', label: tx('Время исчезновения'), kind: 'time' },
       { key: 'place', label: tx('Место исчезновения'), kind: 'text', hint: tx('Город, улица, ориентир') },
+      { key: 'district', label: tx('Район, где видели в последний раз'), kind: 'choice', options: DISTRICTS },
       { key: 'destination', label: tx('Куда направлялся человек?'), kind: 'textarea', hint: tx('Если неизвестно, укажите это') },
     ],
   },
@@ -141,17 +149,45 @@ export const STEPS: StepDef[] = [
 export const ALL_FIELDS = STEPS.flatMap(s => s.fields);
 export const PHOTO_STEP = 5;
 /** Поля, которые видит любой посетитель в опубликованной ориентировке. */
-export const PUBLIC_FIELDS = ['missing_date', 'missing_time', 'place', 'destination', 'height', 'weight', 'build', 'marks', 'clothes'];
+export const PUBLIC_FIELDS = ['missing_date', 'missing_time', 'place', 'district', 'destination', 'height', 'weight', 'build', 'marks', 'clothes'];
 
 /** Учебный пример для кнопки «Заполнить учебным примером». */
 export const DEMO_VALUES: Record<string, string> = {
   erpp_number: 'DEMO-0002', investigator_name: 'Учебный следователь', investigator_phone: '+996 000 000 000',
-  investigator_district: 'Ленинский', full_name: 'Учебный случай Д', birth_year: '1952', gender: 'Не указано',
+  investigator_district: 'Ленинский', district: 'Октябрьский', full_name: 'Учебный случай Д', birth_year: '1952', gender: 'Не указано',
   missing_time: '10:30', place: 'Учебный адрес, Бишкек', destination: 'Неизвестно', height: '165', weight: '65',
   build: 'Среднее', marks: 'Нет сведений', clothes: 'Куртка, тёмные брюки, обувь', health: 'Нет', health_note: 'Нет',
   legal_capacity: 'Неизвестно', disability_group: 'Нет', missing_phones: 'Нет сведений', social_links: 'Нет сведений',
   applicant_name: 'Учебный заявитель', applicant_phone: '+996 000 000 000',
 };
+
+// --- Быстрая заявка ------------------------------------------------------------
+
+/** Поля быстрой заявки: самое нужное, чтобы координатор мог начать работу. */
+export const QUICK_FIELDS: FieldDef[] = [
+  { key: 'full_name', label: tx('Кого ищем? Ф.И.О.'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
+  { key: 'age', label: tx('Возраст, примерно'), kind: 'number', hint: '30' },
+  { key: 'missing_date', label: tx('Когда видели в последний раз'), kind: 'date' },
+  { key: 'place', label: tx('Где видели в последний раз'), kind: 'text', hint: tx('Город, улица, ориентир') },
+  { key: 'district', label: tx('Район'), kind: 'choice', options: DISTRICTS },
+  { key: 'applicant_phone', label: tx('Телефон для связи'), kind: 'tel', hint: '+996 555 000 000' },
+];
+
+export const QUICK_DEMO: Record<string, string> = {
+  full_name: 'Учебный случай Е', age: '34', place: 'Учебный адрес, Бишкек', district: 'Свердловский',
+  applicant_phone: '+996 000 000 000',
+};
+
+/** Ответы подробной анкеты, уже известные из быстрой заявки. */
+export function answersFromCase(c: Case): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const f of ALL_FIELDS) {
+    const v = (c as unknown as Record<string, unknown>)[f.key];
+    if (v === null || v === undefined || v === '') continue;
+    values[f.key] = f.kind === 'time' ? String(v).slice(0, 5) : String(v);
+  }
+  return values;
+}
 
 // --- Запросы ------------------------------------------------------------------
 
@@ -201,6 +237,36 @@ export async function submitCase(values: Record<string, string>, photoPaths: str
   row.rules_accepted = true;
   row.consent_publication = true;
   return (await q(supabase.from('cases').insert(row).select('id,code').single())) as { id: string; code: string };
+}
+
+/** Быстрая заявка. Остальные поля анкеты пока пустые — заявитель дополнит их позже. */
+export async function submitQuickCase(values: Record<string, string>, photoPaths: string[]): Promise<{ id: string; code: string }> {
+  const missingDate = values.missing_date.trim();
+  const row = {
+    kind: 'quick',
+    full_name: values.full_name.trim(),
+    birth_year: Number(missingDate.slice(0, 4)) - Number(values.age),
+    missing_date: missingDate,
+    place: values.place.trim(),
+    district: values.district ?? '',
+    applicant_phone: values.applicant_phone.trim(),
+    photo_paths: photoPaths,
+    erpp_number: '', investigator_name: '', investigator_phone: '', investigator_district: '',
+    gender: '', clothes: '', applicant_name: '',
+    police_report_confirmed: true,
+    rules_accepted: true,
+    consent_publication: false,
+  };
+  return (await q(supabase.from('cases').insert(row).select('id,code').single())) as { id: string; code: string };
+}
+
+/** Дополнение своей быстрой заявки до полной анкеты (функция complete_case в базе). */
+export async function completeCase(caseId: string, values: Record<string, string>, photoPaths: string[]) {
+  const answers: Record<string, unknown> = {};
+  for (const f of ALL_FIELDS) answers[f.key] = (values[f.key] ?? '').trim();
+  answers.photo_paths = photoPaths;
+  answers.consent_publication = true;
+  await q(supabase.rpc('complete_case', { p_case: caseId, p_values: answers }));
 }
 
 export async function sendClarification(caseId: string, message: string) {

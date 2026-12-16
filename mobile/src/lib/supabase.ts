@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { config } from '@/config';
-import { tr } from '@/lib/i18n';
+import { tr, tx } from '@/lib/i18n';
 
 export const supabase = createClient(config.supabaseUrl, config.supabaseKey, {
   auth: {
@@ -30,6 +30,25 @@ export async function q<T>(promise: PromiseLike<{ data: T; error: unknown }>): P
   return data;
 }
 
+// Сообщения, которые присылает сама база (триггеры и функции в supabase/migrations).
+// Помечены для перевода: на кыргызском errText покажет их перевод.
+export const DB_MESSAGES = [
+  tx('Нужно подтвердить заявление в милицию, правила и согласие на публикацию'),
+  tx('Нужно подтвердить заявление в милицию и правила'),
+  tx('Укажите, кого ищем, где видели в последний раз и телефон для связи'),
+  tx('Нужно 2–3 фотографии'),
+  tx('Не больше 3 фотографий'),
+  tx('Фото должны быть загружены из вашего аккаунта'),
+  tx('Год рождения не может быть в будущем'),
+  tx('Дата исчезновения не может быть в будущем'),
+  tx('Дата исчезновения раньше года рождения'),
+  tx('Заявка не найдена'),
+  tx('Анкета уже заполнена'),
+  tx('Эту заявку уже нельзя дополнить'),
+  tx('Нужно согласие на публикацию'),
+  tx('Заполните все обязательные поля анкеты'),
+];
+
 /** Понятные сообщения вместо технических ошибок. */
 export function errText(e: unknown): string {
   const m = String((e as { message?: string })?.message ?? e ?? '');
@@ -44,5 +63,5 @@ export function errText(e: unknown): string {
     [/row-level security|permission denied/i, tr('Недостаточно прав для этого действия.')],
   ];
   for (const [re, text] of known) if (re.test(m)) return text;
-  return m || tr('Что-то пошло не так.');
+  return m ? tr(m) : tr('Что-то пошло не так.');
 }
