@@ -3,6 +3,7 @@
 import { PHOTO_STEP, QUICK_FIELDS, STEPS, type FieldDef } from '@/lib/cases';
 import { thisYear, todayISO } from '@/lib/format';
 import { tr } from '@/lib/i18n';
+import { isPhone } from '@/lib/phone';
 
 export const PHOTOS_ERROR_KEY = '_photos';
 
@@ -25,7 +26,7 @@ export function validateFields(fields: FieldDef[], values: Record<string, string
       else if (values.birth_year && Number(v.slice(0, 4)) < Number(values.birth_year)) errors[f.key] = tr('Дата раньше года рождения');
     }
     if (f.kind === 'time' && !/^([01]\d|2[0-3]):[0-5]\d/.test(v)) errors[f.key] = tr('Время в формате ЧЧ:ММ');
-    if (f.kind === 'tel' && !/^[0-9+() -]{7,20}$/.test(v)) errors[f.key] = tr('Номер телефона, например +996 555 000 000');
+    if (f.kind === 'tel' && !isPhone(v)) errors[f.key] = tr('Введите 9 цифр после +996');
   }
   return errors;
 }

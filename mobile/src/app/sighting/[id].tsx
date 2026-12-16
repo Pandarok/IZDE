@@ -64,7 +64,7 @@ export default function SightingScreen() {
           <Muted>{c.code}</Muted>
         </View>
       </View>
-      <H1>{tr('Я видел(а) этого человека')}</H1>
+      <H1>{tr('Что вы знаете?')}</H1>
       <Sub>{tr('Сообщение увидят только координаторы. Они свяжутся с вами и передадут сведения следствию.')}</Sub>
       <Notice title={tr('Человек рядом прямо сейчас?')} icon="phone">
         <Text style={{ color: colors.peachText, fontSize: 15, lineHeight: 21, marginBottom: 10 }}>

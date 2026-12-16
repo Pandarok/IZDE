@@ -5,6 +5,7 @@ import { Pressable, Text, View, type KeyboardTypeOptions } from 'react-native';
 import { DateField } from '@/components/date-field';
 import { ErrorText, Label, TextField, fieldStyles } from '@/components/field-base';
 import { tr } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 import { Icon } from '@/components/icon';
 import type { FieldDef } from '@/lib/cases';
 import { colors } from '@/theme';
@@ -66,8 +67,9 @@ export function FormField({ def, value, onChange, error }: { def: FieldDef; valu
       testID={'f-' + def.key}
       label={label}
       value={value}
-      onChange={onChange}
-      placeholder={def.hint ? tr(def.hint) : undefined}
+      onChange={def.kind === 'tel' ? v => onChange(formatPhone(v)) : onChange}
+      placeholder={def.kind === 'tel' ? '+996 000 000 000' : def.hint ? tr(def.hint) : undefined}
+      maxLength={def.kind === 'tel' ? 16 : /name$/.test(def.key) ? 150 : def.kind === 'textarea' ? 1000 : 200}
       multiline={def.kind === 'textarea'}
       keyboardType={keyboard}
       autoComplete={def.kind === 'tel' ? 'tel' : 'off'}

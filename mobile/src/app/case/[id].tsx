@@ -90,7 +90,7 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
     const url = config.websiteUrl
       ? new URL(`case/${encodeURIComponent(c.id)}`, config.websiteUrl).href
       : browser ? window.location.origin + window.location.pathname : '';
-    const prefix = config.demoMode || c.is_demo ? tr('Учебная ориентировка IZDE') : tr('Ориентировка IZDE');
+    const prefix = config.demoMode || c.is_demo ? tr('Учебная ориентировка Polaris') : tr('Ориентировка Polaris');
     try {
       if (!browser && !url) {
         // Адрес сайта не задан: ссылку дать нельзя, поэтому отправляем текст ориентировки.
@@ -118,8 +118,7 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
       </Notice>
       <Button title={tr('Позвонить {hotline}', { hotline: config.hotline })} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
       <Button
-        title={tr('Я видел(а) этого человека')}
-        icon="info"
+        title={tr('Сообщить информацию')}
         onPress={() => router.push({ pathname: '/sighting/[id]', params: { id: c.id } })}
         style={{ marginTop: 10 }}
       />

@@ -29,6 +29,9 @@ type TextFieldProps = {
   error?: string;
   required?: boolean;
   testID?: string;
+  /** Ограничение длины (А-01): имена 150, строки 200, длинный текст 1000. */
+  maxLength?: number;
+  editable?: boolean;
 };
 
 export function TextField(p: TextFieldProps) {
@@ -45,9 +48,11 @@ export function TextField(p: TextFieldProps) {
         multiline={p.multiline}
         keyboardType={p.keyboardType}
         secureTextEntry={p.secure}
+        maxLength={p.maxLength}
+        editable={p.editable}
         autoComplete={p.autoComplete}
         autoCapitalize={p.keyboardType === 'email-address' || p.secure ? 'none' : 'sentences'}
-        style={[fieldStyles.input, p.multiline && fieldStyles.textarea, p.error ? { borderColor: colors.red } : null]}
+        style={[fieldStyles.input, p.multiline && fieldStyles.textarea, p.editable === false && fieldStyles.readonly, p.error ? { borderColor: colors.red } : null]}
       />
       <ErrorText text={p.error} />
     </View>
@@ -59,8 +64,8 @@ export const fieldStyles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.inputBorder,
-    borderRadius: 12,
-    minHeight: 52,
+    borderRadius: 10,
+    minHeight: 50,
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 16,
@@ -68,6 +73,7 @@ export const fieldStyles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   textarea: { minHeight: 90, textAlignVertical: 'top' },
+  readonly: { backgroundColor: colors.arctic, color: colors.muted },
   error: { color: colors.red, fontSize: 13, fontWeight: '600', marginTop: 5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.white, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14 },

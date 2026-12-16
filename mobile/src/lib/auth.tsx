@@ -14,8 +14,8 @@ type AuthState = {
   /** true, пока при запуске читаем сохранённую сессию. */
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  /** Возвращает false, если нужно подтвердить e-mail по письму. */
-  signUp: (email: string, password: string) => Promise<boolean>;
+  /** Возвращает false, если нужно подтвердить e-mail по письму. Имя и телефон сразу попадают в профиль. */
+  signUp: (email: string, password: string, details?: { fullName?: string; phone?: string }) => Promise<boolean>;
   signOut: () => Promise<void>;
   reloadProfile: () => Promise<void>;
 };
@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
       await apply(data.session);
     },
-    async signUp(email, password) {
+    async signUp(email, password, details) {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -76,6 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (error) throw error;
       if (!data.session) return false;
+      if (details?.fullName || details?.phone) {
+        await supabase
+          .from('profiles')
+          .update({ full_name: details.fullName?.trim() || null, phone: details.phone?.trim() || null })
+          .eq('id', data.session.user.id);
+      }
       await apply(data.session);
       return true;
     },

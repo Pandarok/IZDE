@@ -9,7 +9,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accentDark,
+        tabBarActiveTintColor: colors.burgundy,
+        // Выбранная вкладка — бордовая на светлой подложке (макет Polaris; П-01).
+        tabBarActiveBackgroundColor: colors.peach,
+        tabBarItemStyle: { borderRadius: 12, marginHorizontal: 4, marginVertical: 4 },
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, ...(webBottomGap ? { height: 56 + webBottomGap, paddingBottom: webBottomGap } : {}) },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },

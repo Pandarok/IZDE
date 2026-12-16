@@ -19,7 +19,7 @@ const PHONE_RE = /^\+996 \d{3} \d{3} \d{3}$/;
 function formatPhone(v) {
   let d = String(v || "").replace(/\D/g, "");
   if (d.startsWith("996")) d = d.slice(3);
-  if (d.startsWith("0")) d = d.slice(1); // местный формат 0555 123 456
+  if (d.startsWith("0") && d.length > 9) d = d.slice(1); // местный формат 0555 123 456
   d = d.slice(0, 9);
   return ("+996 " + [d.slice(0, 3), d.slice(3, 6), d.slice(6, 9)].filter(Boolean).join(" ")).trimEnd() + (d.length ? "" : " ");
 }

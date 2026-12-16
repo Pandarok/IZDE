@@ -7,10 +7,10 @@ import { supabase, q } from '@/lib/supabase';
 export type CaseStatus = 'new' | 'in_review' | 'needs_info' | 'published' | 'closed' | 'rejected';
 
 export const STATUS: Record<CaseStatus, string> = {
-  new: tx('Новая'),
+  new: tx('Новая заявка'),
   in_review: tx('На проверке'),
-  needs_info: tx('Требуется уточнение'),
-  published: tx('Опубликована'),
+  needs_info: tx('Нужны данные'),
+  published: tx('В поиске'),
   closed: tx('Поиск завершён'),
   rejected: tx('Отклонена'),
 };
