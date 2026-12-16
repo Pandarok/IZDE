@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { CheckLine } from '@/components/coord-ui';
 import { CheckRow } from '@/components/fields';
 import { useToast } from '@/components/toast';
 import { Button, Card, Empty, H1, Loading, Muted, Notice, Photo, Screen, Sub, Summary } from '@/components/ui';
 import { ALL_FIELDS, PUBLIC_FIELDS } from '@/lib/cases';
-import { completeness, fetchCaseForReview, publishCase } from '@/lib/coord';
+import { completeness, fetchCaseForReview, posterEditorUrl, setVerified } from '@/lib/coord';
 import { ageText, category, fmtDate, fmtTime } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 import { resolvePhotos } from '@/lib/photos';
@@ -34,16 +34,20 @@ export default function PublishScreen() {
   const missing = completeness(c).filter(([, ok]) => !ok);
   const blocked = missing.length > 0 || !c.consent_publication;
 
-  const publish = async () => {
+  // Публикует сайт координатора: там картинка по шаблону, правка текста и выбор фото.
+  // Здесь координатор подтверждает проверку данных и открывает редактор.
+  const openEditor = async () => {
+    const url = posterEditorUrl(c.id);
+    if (!url) return toast(tr('Адрес сайта координатора не настроен.'));
     setBusy(true);
     try {
-      await publishCase(c.id);
-      toast(tr('Ориентировка опубликована'));
-      router.back();
+      if (!c.verified) await setVerified(c.id, true);
+      if (Platform.OS === 'web') window.location.assign(url);
+      else await Linking.openURL(url);
     } catch (e) {
       toast(errText(e));
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const rows: [string, string][] = ALL_FIELDS.filter(f => PUBLIC_FIELDS.includes(f.key)).map(f => {
@@ -85,11 +89,11 @@ export default function PublishScreen() {
         </Card>
       )}
 
-      <Button title={tr('Опубликовать ориентировку')} loading={busy} disabled={blocked || !agreed} onPress={publish} style={{ marginTop: 12 }} />
+      <Button title={tr('Открыть редактор ориентировки')} icon="edit" loading={busy} disabled={blocked || !agreed} onPress={openEditor} style={{ marginTop: 12 }} />
+      <Muted style={{ marginTop: 8 }}>{tr('В редакторе можно поправить текст, выбрать до 3 фото и опубликовать картинку по шаблону организации.')}</Muted>
       {blocked ? (
         <Button title={tr('Запросить уточнение')} variant="outline" onPress={() => router.replace({ pathname: '/review/request/[id]', params: { id: c.id } })} style={{ marginTop: 10 }} />
       ) : null}
-      <Muted style={{ marginTop: 12 }}>{tr('Картинку ориентировки по шаблону организации делает сайт координатора.')}</Muted>
     </Screen>
   );
 }

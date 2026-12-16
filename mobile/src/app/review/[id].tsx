@@ -6,13 +6,20 @@ import { CheckLine } from '@/components/coord-ui';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, Empty, H2, Loading, Muted, Notice, P, Photo, Screen, Summary } from '@/components/ui';
 import { ALL_FIELDS, fieldText, healthFlagsText, STATUS, type CaseStatus } from '@/lib/cases';
-import { CLOSE_REASONS, completeness, fetchCaseForReview, fetchClarifications, fetchSightings, resolveClarification, updateCase } from '@/lib/coord';
+import { CLOSE_REASONS, completeness, fetchCaseForReview, fetchClarifications, fetchSightings, posterEditorUrl, resolveClarification, updateCase } from '@/lib/coord';
 import { ageText, fmtDate, fmtDateTime, fmtTime } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 import { resolvePhotos } from '@/lib/photos';
 import { errText } from '@/lib/supabase';
 import { useLoader } from '@/lib/use-loader';
 import { colors } from '@/theme';
+
+/** Сайт координатора: в браузере — в той же вкладке (вход общий), на телефоне — в браузере. */
+function openUrl(url: string) {
+  if (!url) return;
+  if (Platform.OS === 'web') window.location.assign(url);
+  else Linking.openURL(url);
+}
 
 /** Подтверждение действия: на телефоне — системный диалог, в браузере — confirm. */
 function confirm(message: string, action: () => void) {
@@ -164,7 +171,7 @@ export default function ReviewScreen() {
           <Button title={fresh ? tr('Сообщения очевидцев · новых: {n}', { n: fresh }) : tr('Сообщения очевидцев ({n})', { n: sightings.length })} variant="dark" onPress={() => go('/review/sightings/[id]')} />
           <Button title={tr('Открыть ориентировку')} variant="outline" onPress={() => router.push({ pathname: '/case/[id]', params: { id: c.id } })} />
           <Button title={tr('Завершить поиск')} onPress={() => go('/review/close/[id]')} />
-          <Muted>{tr('Картинку ориентировки по шаблону организации делает сайт координатора.')}</Muted>
+          <Button title={tr('Картинка ориентировки (PNG)')} icon="image" variant="outline" onPress={() => openUrl(posterEditorUrl(c.id))} />
         </View>
       ) : null}
 
