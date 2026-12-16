@@ -32,6 +32,8 @@ export type CaseBase = {
   build: string;
   marks: string;
   clothes: string;
+  /** При себе имел(а) — необязательно. */
+  belongings: string;
   photo_paths: string[];
   poster_path?: string | null;
   /** Район Бишкека (пусто — не указан). */
@@ -116,6 +118,7 @@ export const STEPS: StepDef[] = [
       { key: 'build', label: tx('Телосложение'), kind: 'choice', options: [tx('Худощавое'), tx('Среднее'), tx('Плотное'), tx('Неизвестно')] },
       { key: 'marks', label: tx('Особые приметы'), kind: 'textarea', hint: tx('Шрамы, татуировки или нет сведений') },
       { key: 'clothes', label: tx('Во что был одет(а)'), kind: 'textarea', hint: tx('Одежда, обувь, аксессуары') },
+      { key: 'belongings', label: tx('При себе имел(а)'), kind: 'textarea', hint: tx('Сумка, телефон, документы — если известно'), optional: true },
     ],
   },
   {
@@ -149,14 +152,14 @@ export const STEPS: StepDef[] = [
 export const ALL_FIELDS = STEPS.flatMap(s => s.fields);
 export const PHOTO_STEP = 5;
 /** Поля, которые видит любой посетитель в опубликованной ориентировке. */
-export const PUBLIC_FIELDS = ['missing_date', 'missing_time', 'place', 'district', 'destination', 'height', 'weight', 'build', 'marks', 'clothes'];
+export const PUBLIC_FIELDS = ['missing_date', 'missing_time', 'place', 'district', 'destination', 'height', 'weight', 'build', 'marks', 'clothes', 'belongings'];
 
 /** Учебный пример для кнопки «Заполнить учебным примером». */
 export const DEMO_VALUES: Record<string, string> = {
   erpp_number: 'DEMO-0002', investigator_name: 'Учебный следователь', investigator_phone: '+996 000 000 000',
   investigator_district: 'Ленинский', district: 'Октябрьский', full_name: 'Учебный случай Д', birth_year: '1952', gender: 'Не указано',
   missing_time: '10:30', place: 'Учебный адрес, Бишкек', destination: 'Неизвестно', height: '165', weight: '65',
-  build: 'Среднее', marks: 'Нет сведений', clothes: 'Куртка, тёмные брюки, обувь', health: 'Нет', health_note: 'Нет',
+  build: 'Среднее', marks: 'Нет сведений', clothes: 'Куртка, тёмные брюки, обувь', belongings: 'Чёрная сумка, телефон', health: 'Нет', health_note: 'Нет',
   legal_capacity: 'Неизвестно', disability_group: 'Нет', missing_phones: 'Нет сведений', social_links: 'Нет сведений',
   applicant_name: 'Учебный заявитель', applicant_phone: '+996 000 000 000',
 };

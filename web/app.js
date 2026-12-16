@@ -84,13 +84,14 @@ const steps = [
   { title: "Заявление в милиции", sub: "Данные из зарегистрированного заявления.", fields: [["erpp_number", "Регистрационный номер ЕРПП", "text", "Номер из талона-уведомления"], ["investigator_name", "Ф.И.О. следователя", "text", "Фамилия Имя Отчество"], ["investigator_phone", "Телефон следователя", "tel", "+996 555 000 000"], ["investigator_district", "Район следователя", "select", districts]] },
   { title: "Данные пропавшего", sub: "Введите информацию о человеке.", fields: [["full_name", "Ф.И.О. пропавшего", "text", "Фамилия Имя Отчество"], ["birth_year", "Год рождения", "number", "1980"], ["gender", "Пол", "select", ["Женский", "Мужской", "Не указано"]]] },
   { title: "Обстоятельства исчезновения", sub: "Когда и где человека видели в последний раз?", fields: [["missing_date", "Дата исчезновения", "date"], ["missing_time", "Время исчезновения", "time"], ["place", "Место исчезновения", "text", "Город, улица, ориентир"], ["district", "Район, где видели в последний раз", "select", districts], ["destination", "Куда направлялся человек?", "textarea", "Если неизвестно, укажите это"]] },
-  { title: "Внешность и одежда", sub: "Укажите известные приметы.", fields: [["height", "Рост (см)", "text", "165 или неизвестно"], ["weight", "Вес (кг)", "text", "65 или неизвестно"], ["build", "Телосложение", "select", ["Худощавое", "Среднее", "Плотное", "Неизвестно"]], ["marks", "Особые приметы", "textarea", "Шрамы, татуировки или нет сведений"], ["clothes", "Во что был одет(а)", "textarea", "Одежда, обувь, аксессуары"]] },
+  { title: "Внешность и одежда", sub: "Укажите известные приметы.", fields: [["height", "Рост (см)", "text", "165 или неизвестно"], ["weight", "Вес (кг)", "text", "65 или неизвестно"], ["build", "Телосложение", "select", ["Худощавое", "Среднее", "Плотное", "Неизвестно"]], ["marks", "Особые приметы", "textarea", "Шрамы, татуировки или нет сведений"], ["clothes", "Во что был одет(а)", "textarea", "Одежда, обувь, аксессуары"], ["belongings", "При себе имел(а)", "textarea", "Сумка, телефон, документы — если известно"]] },
   { title: "Особенности здоровья", sub: "Видят только вы и координатор. В ориентировку не попадает.", fields: [["health", "Особенности здоровья", "select", healthOptions], ["health_note", "Уточнение", "textarea", "Нет / неизвестно / описание"], ["legal_capacity", "Признан(а) недееспособным(ой)", "select", ["Да", "Нет", "Неизвестно"]], ["disability_group", "Группа инвалидности", "select", ["Нет", "I", "II", "III", "Неизвестно"]]] },
   { title: "Фото и контакты", sub: "Добавьте 2–3 фотографии: портрет и в полный рост.", fields: [["missing_phones", "Номера телефонов пропавшего", "text", "Нет сведений"], ["social_links", "Ссылки на соцсети", "textarea", "Нет сведений"]] },
   { title: "Заявитель и согласие", sub: "Проверьте контактную информацию.", fields: [["applicant_name", "Ф.И.О. заявителя", "text", "Фамилия Имя Отчество"], ["applicant_phone", "Телефон заявителя", "tel", "+996 555 000 000"]] },
 ];
 const allFields = steps.flatMap(s => s.fields);
-const publicFields = ["missing_date", "missing_time", "place", "district", "destination", "height", "weight", "build", "marks", "clothes"];
+const publicFields = ["missing_date", "missing_time", "place", "district", "destination", "height", "weight", "build", "marks", "clothes", "belongings"];
+const OPTIONAL_FIELDS = new Set(["belongings"]); // необязательные поля анкеты
 
 // ---------------------------------------------------------------------------
 // Состояние
@@ -417,14 +418,15 @@ function field(f, obj) {
   const [k, l, t, h] = f;
   let v = obj[k] ?? "";
   if (t === "time") v = fmtTime(v);
-  const attr = 'id="f-' + k + '" name="' + k + '" required';
+  const optional = OPTIONAL_FIELDS.has(k);
+  const attr = 'id="f-' + k + '" name="' + k + '"' + (optional ? "" : " required");
   const extra = k === "birth_year" ? 'min="1900" max="' + thisYear() + '" step="1"' : t === "date" ? 'max="' + todayISO() + '"' : t === "tel" ? 'pattern="[0-9+\\(\\) \\-]{7,20}" title="Номер телефона, например +996 555 000 000"' : "";
   const input = t === "select"
     ? "<select " + attr + '><option value="">Выберите вариант</option>' + h.map(o => "<option " + (v === o ? "selected" : "") + ">" + esc(o) + "</option>").join("") + "</select>"
     : t === "textarea"
       ? "<textarea " + attr + ' placeholder="' + esc(h) + '">' + esc(v) + "</textarea>"
       : "<input " + attr + ' type="' + t + '" value="' + esc(v) + '" placeholder="' + esc(h || "") + '" ' + extra + ">";
-  return '<label class="field" for="f-' + k + '">' + l + " *</label>" + input;
+  return '<label class="field" for="f-' + k + '">' + l + (optional ? "" : " *") + "</label>" + input;
 }
 
 function photosUI(obj) {
@@ -453,7 +455,7 @@ function nextStep(e) {
   go("form");
 }
 async function fillDemo() {
-  const ex = { erpp_number: "DEMO-0002", investigator_name: "Учебный следователь", investigator_phone: "+996 000 000 000", investigator_district: "Ленинский", full_name: "Учебный случай Д", birth_year: "1952", gender: "Не указано", missing_date: todayISO(), missing_time: "10:30", place: "Учебный адрес, Бишкек", district: "Октябрьский", destination: "Неизвестно", height: "165", weight: "65", build: "Среднее", marks: "Нет сведений", clothes: "Куртка, тёмные брюки, обувь", health: "Нет", health_note: "Нет", legal_capacity: "Неизвестно", disability_group: "Нет", missing_phones: "Нет сведений", social_links: "Нет сведений", applicant_name: "Учебный заявитель", applicant_phone: "+996 000 000 000" };
+  const ex = { erpp_number: "DEMO-0002", investigator_name: "Учебный следователь", investigator_phone: "+996 000 000 000", investigator_district: "Ленинский", full_name: "Учебный случай Д", birth_year: "1952", gender: "Не указано", missing_date: todayISO(), missing_time: "10:30", place: "Учебный адрес, Бишкек", district: "Октябрьский", destination: "Неизвестно", height: "165", weight: "65", build: "Среднее", marks: "Нет сведений", clothes: "Куртка, тёмные брюки, обувь", belongings: "Чёрная сумка, телефон", health: "Нет", health_note: "Нет", legal_capacity: "Неизвестно", disability_group: "Нет", missing_phones: "Нет сведений", social_links: "Нет сведений", applicant_name: "Учебный заявитель", applicant_phone: "+996 000 000 000" };
   // Сначала фото: загрузка перечитывает форму и иначе затёрла бы подставленные значения.
   if (step === 5 && draft.photo_paths.length < 2) await addDemoPhotos();
   for (const f of steps[step].fields) draft[f[0]] = ex[f[0]];
@@ -720,11 +722,15 @@ function posterParagraphs(c) {
     build ? build + " телосложения" : "",
   ].filter(Boolean).join(", ");
   const marks = String(c.marks || "").trim();
+  const belongings = String(c.belongings || "").trim();
+  const had = c.gender === "Мужской" ? "При себе имел:" : c.gender === "Женский" ? "При себе имела:" : "При себе имел(а):";
+  const unknown = ["", "Нет", "Нет сведений", "Неизвестно"];
   return [
     ["", when + " в последний раз видели по адресу: " + c.place + ". Дальнейшее местонахождение неизвестно по настоящее время.", POSTER_RED],
     [dressed, c.clothes, POSTER_INK],
     look ? ["Приметы:", look + ".", POSTER_INK] : null,
-    marks && !["Нет", "Нет сведений", "Неизвестно"].includes(marks) ? ["Особые приметы:", marks, POSTER_INK] : null,
+    unknown.includes(belongings) ? null : [had, belongings, POSTER_INK],
+    unknown.includes(marks) ? null : ["Особые приметы:", marks, POSTER_INK],
   ].filter(Boolean);
 }
 

@@ -46,6 +46,7 @@ tests/db/                тесты прав доступа (Python, pytest)
    - `supabase/migrations/20261215000003_api_grants.sql` — права для API (без неё сайт получает «permission denied»)
    - `supabase/migrations/20261215000004_private_posters.sql` — доступ к PNG только при активной публикации
    - `supabase/migrations/20261216000005_quick_district_sightings.sql` — быстрая заявка, район и сообщения «Я видел(а)»
+   - `supabase/migrations/20261216000006_belongings.sql` — поле «При себе имел(а)»
    - `supabase/seed.sql` — учебные заявки (по желанию)
 3. **Authentication → Sign In / Providers → Email**: вход по e-mail включён по умолчанию.
    На время хакатона выключите **Confirm email**: встроенная почта Supabase отправляет
