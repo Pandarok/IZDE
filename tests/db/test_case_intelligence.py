@@ -1,3 +1,4 @@
+import pytest
 from conftest import case_values, insert_case
 
 DISTRICT = "Ленинский"
@@ -149,7 +150,7 @@ def test_gemini_duplicate_signals_follow_existing_match_visibility(db):
         "name_similarity", "birth_year_difference", "approximate_birth_year",
         "same_disappearance_day", "same_last_seen_district",
     }
-    assert 0.72 <= signals["name_similarity"] < 1
+    assert 0.72 <= signals["name_similarity"] <= 1
     assert signals["birth_year_difference"] == 0
     assert signals["same_last_seen_district"] is True
     assert db.value(signal_sql, [source, source]) is None
@@ -179,3 +180,13 @@ def test_gemini_quota_is_limited_per_account(db):
     )
     db.as_user(applicant)
     assert db.value(quota_sql) is True
+
+
+@pytest.mark.parametrize("first,second", [
+    ("Асанов Айбек", "Asanov Aibek"),
+    ("Өмүрбеков Үсөн", "Омурбеков Усон"),
+    ("Жылдыз Токтогулова", "Zhyldyz Toktogulova"),
+])
+def test_name_variants_normalize_equally(db, first, second):
+    sql = "select public.normalized_case_name(%s) = public.normalized_case_name(%s)"
+    assert db.value(sql, [first, second]) is True
