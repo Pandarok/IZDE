@@ -665,59 +665,182 @@ async function saveEdit(e) {
 
 function poster() {
   if (!current) return '<div class="empty">Заявка не найдена</div>';
-  return '<button class="link" onclick="go(\'case\',' + quote(current.id) + ')">' + ico("arrow") + ' Назад</button><h1>Ориентировка</h1><p class="sub">Предпросмотр · ' + esc(STATUS[current.status]) + '</p><canvas class="poster" id="poster" width="900" height="1125" aria-label="Ориентировка"></canvas><p class="muted">В ориентировку не попадают здоровье, контакты семьи и данные следователя.</p><div class="stack">' + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (current.status === "published" ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
+  return '<button class="link" onclick="go(\'case\',' + quote(current.id) + ')">' + ico("arrow") + ' Назад</button><h1>Ориентировка</h1><p class="sub">Предпросмотр · ' + esc(STATUS[current.status]) + '</p><canvas class="poster" id="poster" width="2126" height="1616" aria-label="Ориентировка"></canvas><p class="muted">Шаблон «Обычный розыск». В ориентировку не попадают здоровье, контакты семьи и данные следователя. Адрес указывается без номера дома и квартиры — при необходимости исправьте «Место исчезновения» через «Редактировать».</p><div class="stack">' + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (current.status === "published" ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
+}
+
+// --- Ориентировка по шаблону «Обычный розыск» ---------------------------------
+// Фон (рамка, водяной знак, QR-код) — poster/template.png: шаблон организации, из
+// которого убран текст-заглушка. Поверх рисуются данные заявки на тех же местах.
+// Координаты ниже — в пунктах исходного PDF (1417 × 1077), на холсте умножаются на K.
+const POSTER = { width: 2126, height: 1616, k: 1.5 };
+const POSTER_PHONES = cfg.posterPhones || "+996 555 230 490, +996 755 074 720";
+const POSTER_RED = "#ed1c24", POSTER_INK = "#231f20";
+const SANS = "PosterArial, Arial, sans-serif", HEAVY = "PosterHeavy, 'Franklin Gothic Heavy', 'Arial Black', sans-serif";
+let posterAssets = null;
+
+function loadPosterAssets() {
+  if (!posterAssets) {
+    const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
+    const CYR = "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116";
+    const CYR_EXT = "U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F"; // Ң Ө Ү
+    const faces = [];
+    for (const [family, file, weight] of [["PosterArial", "arimo", "400"], ["PosterArial", "arimo", "700"], ["PosterHeavy", "fira-sans", "900"]]) {
+      for (const [subset, range] of [["latin", LATIN], ["cyrillic", CYR], ["cyrillic-ext", CYR_EXT]]) {
+        faces.push(new FontFace(family, "url(poster/fonts/" + file + "-" + subset + "-" + weight + "-normal.woff2)", { weight, unicodeRange: range }));
+      }
+    }
+    const background = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Не удалось загрузить шаблон ориентировки."));
+      img.src = "poster/template.png";
+    });
+    posterAssets = Promise.all([background, ...faces.map(f => f.load().then(() => document.fonts.add(f)))]).then(([img]) => img);
+    posterAssets.catch(() => { posterAssets = null; }); // при ошибке сети попробуем снова в следующий раз
+  }
+  return posterAssets;
+}
+
+function posterTitle(c) {
+  if (age(c) <= 17) return "ПРОПАЛ РЕБЕНОК!";
+  if (c.gender === "Женский") return "ПРОПАЛА ЖЕНЩИНА!";
+  if (c.gender === "Мужской") return "ПРОПАЛ МУЖЧИНА!";
+  return "ПРОПАЛ ЧЕЛОВЕК!";
+}
+
+/** Абзацы ориентировки: [[жирное начало, обычный текст, цвет]]. Пустые сведения пропускаются. */
+function posterParagraphs(c) {
+  const [y, m, d] = String(c.missing_date).slice(0, 10).split("-");
+  const when = d + "." + m + "." + y.slice(2) + (c.missing_time ? " в " + fmtTime(c.missing_time) : "");
+  const dressed = c.gender === "Мужской" ? "Был одет:" : c.gender === "Женский" ? "Была одета:" : "Был(а) одет(а):";
+  const build = { "Худощавое": "худощавого", "Среднее": "среднего", "Плотное": "плотного" }[c.build];
+  const look = [
+    /^\d{2,3}$/.test(String(c.height).trim()) ? "рост " + String(c.height).trim() + " см" : "",
+    /^\d{2,3}$/.test(String(c.weight).trim()) ? "вес " + String(c.weight).trim() + " кг" : "",
+    build ? build + " телосложения" : "",
+  ].filter(Boolean).join(", ");
+  const marks = String(c.marks || "").trim();
+  return [
+    ["", when + " в последний раз видели по адресу: " + c.place + ". Дальнейшее местонахождение неизвестно по настоящее время.", POSTER_RED],
+    [dressed, c.clothes, POSTER_INK],
+    look ? ["Приметы:", look + ".", POSTER_INK] : null,
+    marks && !["Нет", "Нет сведений", "Неизвестно"].includes(marks) ? ["Особые приметы:", marks, POSTER_INK] : null,
+  ].filter(Boolean);
+}
+
+/** Учебные рисунки (SVG без размеров) сначала переводим в обычную картинку, иначе обрезка неверна. */
+function rasterPhoto(photo, src) {
+  if (!String(src).startsWith("data:image/svg")) return photo;
+  const canvas = document.createElement("canvas");
+  canvas.width = 660; canvas.height = 840; // пропорции учебных рисунков 220 × 280
+  canvas.getContext("2d").drawImage(photo, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 async function drawPoster(c, p) {
   const src = photoSrc(c.photo_paths?.[0]);
   if (!src) throw new Error("Не удалось загрузить фото для ориентировки.");
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.src = src;
-  try {
-    await img.decode();
-  } catch {
-    throw new Error("Не удалось открыть фото для ориентировки.");
-  }
-  const demo = DEMO || c.is_demo;
+  const photo = new Image();
+  photo.crossOrigin = "anonymous";
+  photo.src = src;
+  const [background] = await Promise.all([
+    loadPosterAssets(),
+    photo.decode().catch(() => { throw new Error("Не удалось открыть фото для ориентировки."); }),
+  ]);
+
+  const { width, height, k } = POSTER;
+  p.width = width; p.height = height;
   const ctx = p.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 1125);
-  ctx.fillStyle = "#a9302d"; ctx.fillRect(0, 0, 900, 140);
-  ctx.fillStyle = "#fff"; ctx.textAlign = "center";
-  ctx.font = "bold 64px Arial"; ctx.fillText("ВНИМАНИЕ! РОЗЫСК", 450, demo ? 87 : 95);
-  if (demo) { ctx.font = "bold 24px Arial"; ctx.fillText("УЧЕБНАЯ ОРИЕНТИРОВКА · НЕ РАСПРОСТРАНЯТЬ", 450, 121); }
-  const scale = Math.min(340 / img.width, 465 / img.height);
-  ctx.drawImage(img, 30 + (340 - img.width * scale) / 2, 165, img.width * scale, img.height * scale);
-  ctx.textAlign = "left"; ctx.fillStyle = "#263440";
-  let y = 200;
-  function wrap(text, x, w, size, bold = false, max = 5) {
-    ctx.font = (bold ? "bold " : "") + size + "px Arial";
-    const words = String(text).split(/\s+/);
-    let line = "", lines = [];
-    for (const word of words) { if (ctx.measureText(line + " " + word).width > w && line) { lines.push(line); line = word; } else line += (line ? " " : "") + word; }
-    if (line) lines.push(line);
-    if (lines.length > max) { lines = lines.slice(0, max); lines[max - 1] = lines[max - 1].slice(0, -2) + "…"; }
-    for (const l of lines) { ctx.fillText(l, x, y); y += size * 1.25; }
+  ctx.drawImage(background, 0, 0, width, height);
+
+  // Фото заполняет белую рамку шаблона; лишнее обрезается по краям (чуть больше снизу:
+  // на портретах лицо обычно в верхней части).
+  const [bx, by, bw, bh] = [79, 186, 502, 628].map(v => v * k);
+  const source = rasterPhoto(photo, src);
+  const scale = Math.max(bw / source.width, bh / source.height);
+  const sw = bw / scale, sh = bh / scale;
+  ctx.drawImage(source, (source.width - sw) / 2, (source.height - sh) / 3, sw, sh, bx, by, bw, bh);
+
+  const font = (family, weight, size) => weight + " " + (size * k).toFixed(1) + "px " + family;
+  // Размер, при котором строка влезает в ширину (в пунктах).
+  const fit = (text, family, weight, size, maxW, min) => {
+    for (; size > min; size -= 1) { ctx.font = font(family, weight, size); if (ctx.measureText(text).width <= maxW * k) break; }
+    ctx.font = font(family, weight, size);
+    return size;
+  };
+
+  // Заголовок с красным градиентом, как в шаблоне.
+  const title = posterTitle(c);
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  fit(title, SANS, "700", 133.8, 1290, 70);
+  const grad = ctx.createLinearGradient(60 * k, 0, 1364 * k, 0);
+  grad.addColorStop(0, "#8b1214"); grad.addColorStop(0.45, "#d0161d"); grad.addColorStop(1, POSTER_RED);
+  ctx.fillStyle = grad;
+  ctx.fillText(title, 708.7 * k, 158 * k);
+
+  ctx.textAlign = "left"; ctx.fillStyle = POSTER_INK;
+  const place = "КЫРГЫЗСТАН, г. Бишкек";
+  fit(place, HEAVY, "900", 47.6, 740, 28);
+  ctx.fillText(place, 614 * k, 234 * k);
+  const name = String(c.full_name).trim().split(/\s+/).slice(0, 2).join(" ") + ", " + c.birth_year + " г.р.";
+  fit(name, HEAVY, "900", 82.4, 740, 26);
+  ctx.fillText(name, 614 * k, 312 * k);
+
+  // Основной текст: справа от фото, ниже ~y=600 обтекает QR-код. Не влезает — шрифт меньше.
+  const paragraphs = posterParagraphs(c);
+  const layout = size => {
+    const lines = [], lh = size * 1.11;
+    let y = 380;
+    for (const [lead, text, color] of paragraphs) {
+      const words = [...(lead ? lead.split(" ").map(w => ({ w, bold: true })) : []), ...String(text).split(/\s+/).filter(Boolean).map(w => ({ w, bold: false }))];
+      let line = [], lineW = 0;
+      const maxW = () => (y > 610 ? 410 : 725) * k;
+      for (const word of words) {
+        ctx.font = font(SANS, word.bold ? "700" : "400", size);
+        const ww = ctx.measureText((line.length ? " " : "") + word.w).width;
+        if (line.length && lineW + ww > maxW()) { lines.push({ y, line, color }); y += lh; line = []; lineW = 0; }
+        lineW += ctx.measureText((line.length ? " " : "") + word.w).width;
+        line.push(word);
+      }
+      if (line.length) { lines.push({ y, line, color }); y += lh; }
+      y += size * 0.85; // промежуток между абзацами
+    }
+    return { lines, bottom: y - size * 0.85 - lh };
+  };
+  let size = 26.3, laid = layout(size);
+  while (laid.bottom > 905 && size > 17) { size -= 0.8; laid = layout(size); }
+  for (const { y, line, color } of laid.lines) {
+    let x = 632 * k;
+    line.forEach((word, i) => {
+      ctx.font = font(SANS, word.bold ? "700" : "400", size);
+      ctx.fillStyle = word.bold ? POSTER_INK : color;
+      const t = (i ? " " : "") + word.w;
+      ctx.fillText(t, x, y * k);
+      x += ctx.measureText(t).width;
+    });
   }
-  wrap(c.full_name, 395, 470, 42, true, 3);
-  wrap(c.birth_year + " г. р. · " + ageText(c), 395, 470, 32, true, 1);
-  y += 15;
-  wrap("Пропал(а) " + fmtDate(c.missing_date) + (c.missing_time ? " около " + fmtTime(c.missing_time) : ""), 395, 470, 28, false, 2);
-  wrap(c.place, 395, 470, 27, false, 4);
-  y += 18;
-  wrap("Приметы: рост " + c.height + " см, телосложение " + String(c.build).toLowerCase() + ". " + c.marks, 395, 470, 26, false, 5);
-  y = Math.max(680, y + 30);
-  wrap("Одежда: " + c.clothes, 35, 830, 30, true, 4);
-  y += 12;
-  wrap("Куда направлялся(ась): " + c.destination, 35, 830, 28, false, 3);
-  ctx.textAlign = "center"; ctx.fillStyle = "#a9302d";
-  ctx.font = "bold 44px Arial"; ctx.fillText("Видели этого человека?", 450, 920);
-  ctx.font = "bold 54px Arial"; ctx.fillText("Звоните " + HOTLINE, 450, 980);
-  if (demo) { ctx.save(); ctx.translate(450, 520); ctx.rotate(-Math.PI / 7); ctx.font = "bold 115px Arial"; ctx.fillStyle = "rgba(38,52,64,.23)"; ctx.fillText("SOB.KG · ДЕМО", 0, 0); ctx.restore(); }
-  ctx.fillStyle = "#a9302d"; ctx.fillRect(0, 1010, 900, 115);
-  ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial";
-  ctx.fillText(demo ? "НЕ ЯВЛЯЕТСЯ РЕАЛЬНЫМ РОЗЫСКОМ" : c.code, 450, 1062);
-  ctx.font = "25px Arial"; ctx.fillText("IZDE · HACK BISHKEK", 450, 1100);
+
+  // Низ: призыв и телефоны.
+  ctx.textAlign = "center"; ctx.fillStyle = POSTER_INK;
+  const ask = "Всех, кто владеет информацией о пропавшем человеке просьба сообщить по телефонам:";
+  fit(ask, SANS, "700", 28, 1270, 18);
+  ctx.fillText(ask, 718 * k, 948 * k);
+  ctx.fillStyle = POSTER_RED;
+  fit(POSTER_PHONES, SANS, "700", 75.7, 1270, 40);
+  ctx.fillText(POSTER_PHONES, 718 * k, 1024 * k);
+
+  // Учебная ориентировка: крупная надпись поперёк, чтобы её не приняли за настоящую.
+  if (DEMO || c.is_demo) {
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(-Math.PI / 9);
+    ctx.font = font(SANS, "700", 70);
+    ctx.fillStyle = "rgba(35, 31, 32, 0.2)";
+    ctx.fillText("УЧЕБНАЯ ОРИЕНТИРОВКА", 0, -20 * k);
+    ctx.font = font(SANS, "700", 46);
+    ctx.fillText("НЕ РАСПРОСТРАНЯТЬ", 0, 50 * k);
+    ctx.restore();
+  }
 }
 
 async function posterBlob(c, canvas) {

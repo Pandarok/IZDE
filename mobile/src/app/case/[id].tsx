@@ -236,7 +236,8 @@ const s = StyleSheet.create({
   name: { fontSize: 23, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
   photos: { flexDirection: 'row', gap: 8, marginTop: 8 },
   photo: { flex: 1, maxWidth: '32%', height: undefined, aspectRatio: 3 / 4 },
-  poster: { width: '100%', aspectRatio: 900 / 1125, marginTop: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  poster: { width: '100%', aspectRatio: 1417 / 1077, // шаблон «Обычный розыск», горизонтальный
+    marginTop: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
   tlRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   dot: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#bac3c6' },
   tlText: { fontSize: 15, color: colors.ink },
