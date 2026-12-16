@@ -9,7 +9,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_WEBSITE_URL": "https://izde-pilot.netlify.app/"
+        "EXPO_PUBLIC_WEBSITE_URL": "https://izde.netlify.app/"
       }
     },
     "production": {
