@@ -22,7 +22,7 @@ import { config } from '@/config';
 import { STATUS, type CaseBase, type CaseStatus } from '@/lib/cases';
 import { ageText, category } from '@/lib/format';
 import { photoSource } from '@/lib/photos';
-import { colors, radius } from '@/theme';
+import { colors, radius, webBottomGap } from '@/theme';
 
 // --- Экран ----------------------------------------------------------------------
 
@@ -39,7 +39,7 @@ export function Screen({ children, brandHeader, refreshing, onRefresh }: ScreenP
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.screenContent, { paddingTop: brandHeader ? insets.top + 12 : 16 }]}
+      contentContainerStyle={[styles.screenContent, { paddingTop: brandHeader ? insets.top + 12 : 16, paddingBottom: 40 + webBottomGap }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
       {brandHeader ? <BrandHeader /> : config.demoMode ? <DemoBanner /> : null}

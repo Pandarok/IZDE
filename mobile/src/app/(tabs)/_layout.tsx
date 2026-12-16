@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { Icon } from '@/components/icon';
-import { colors } from '@/theme';
+import { colors, webBottomGap } from '@/theme';
 
 export default function TabsLayout() {
   return (
@@ -10,7 +10,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.accentDark,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line },
+        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, ...(webBottomGap ? { height: 56 + webBottomGap, paddingBottom: webBottomGap } : {}) },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Главная', tabBarIcon: ({ color }) => <Icon name="home" color={String(color)} /> }} />
