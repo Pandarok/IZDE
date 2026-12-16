@@ -9,8 +9,8 @@
 export const config = {
   websiteUrl: process.env.EXPO_PUBLIC_WEBSITE_URL || '',
   privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL || '',
-  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://ezuxljunkhkbfkgfoafn.supabase.co',
-  supabaseKey: process.env.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_R5YXNMkfBbPvBjVhxnC6kw_yvmh2pIo',
+  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://qtmsilgobxsrrqbwhhqw.supabase.co',
+  supabaseKey: process.env.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_0qY5H8U8EmiRYoM6Lnc-EA_XuT72KWQ',
   // true — учебный режим: плашка «только вымышленные данные», кнопки учебного заполнения.
   demoMode: (process.env.EXPO_PUBLIC_DEMO_MODE || 'true') !== 'false',
   // Номер на странице розыска: «Видели этого человека? Звоните …»
