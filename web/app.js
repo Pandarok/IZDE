@@ -345,7 +345,7 @@ const pages = () => ({ home, profile: profilePage, login, rules, form, mine, cat
 function render() {
   const content = (pages()[page] || home)();
   $("#app").innerHTML = header() + '<main class="screen">' + content + "</main>" + nav();
-  if (page === "poster" && current) drawPoster(current, $("#poster")).catch(e => toast(errText(e)));
+  if (page === "poster" && current) drawPoster(current, $("#poster"), posterDraftId === current.id ? posterDraft : null).catch(e => toast(errText(e)));
 }
 function renderLoading() {
   $("#app").innerHTML = header() + '<main class="screen"><div class="empty loading">Загрузка…</div></main>' + nav();
@@ -770,9 +770,70 @@ async function saveEdit(e) {
 
 // --- Ориентировка -------------------------------------------------------------
 
+let posterDraft = null, posterDraftId = null, posterTimer = null;
+
+// Поля редактора ориентировки: [ключ, подпись, строк]. Пустое поле — абзац не печатается.
+const POSTER_EDIT = [
+  ["title", "Заголовок", 1], ["name", "Имя и год рождения", 1],
+  ["circumstances", "Обстоятельства (красным)", 3], ["health", "Здоровье (красным, жирным)", 2],
+  ["clothes", "Был(а) одет(а): вид одежды и цвет", 3], ["look", "Приметы: рост, вес, телосложение", 2],
+  ["belongings", "При себе имел(а)", 2], ["marks", "Особые приметы: шрамы, татуировки, золотые зубы", 2],
+  ["extra", "Дополнительно", 3],
+];
+
 function poster() {
   if (!current) return '<div class="empty">Заявка не найдена</div>';
-  return '<button class="link" onclick="go(\'case\',' + quote(current.id) + ')">' + ico("arrow") + ' Назад</button><h1>Ориентировка</h1><p class="sub">Предпросмотр · ' + esc(STATUS[current.status]) + '</p><canvas class="poster" id="poster" width="2126" height="1616" aria-label="Ориентировка"></canvas><p class="muted">Шаблон «Обычный розыск». В ориентировку не попадают здоровье, контакты семьи и данные следователя. Адрес указывается без номера дома и квартиры — при необходимости исправьте «Место исчезновения» через «Редактировать».</p><div class="stack">' + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (current.status === "published" ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
+  const c = current;
+  if (posterDraftId !== c.id) { posterDraft = posterData(c); posterDraftId = c.id; }
+  const d = posterDraft, published = c.status === "published";
+  const photos = (c.photo_paths || []).map((p, i) => {
+    const n = d.photos.indexOf(p);
+    return '<button type="button" class="pick' + (n >= 0 ? " on" : "") + '" aria-pressed="' + (n >= 0) + '" onclick="togglePosterPhoto(' + i + ')"><img src="' + esc(photoSrc(p)) + '" alt="Фото"><b>' + (n >= 0 ? n + 1 : "") + "</b></button>";
+  }).join("");
+  const raw = [["Особенности (не публикуются)", c.peculiarities], ["Дополнительные сведения", c.extra_info], ["Уточнение о здоровье", c.health_note]]
+    .filter(([, v]) => String(v || "").trim() && !["Нет", "нет"].includes(String(v).trim()));
+  return '<button class="link" onclick="go(\'case\',' + quote(c.id) + ')">' + ico("arrow") + ' Назад</button><h1>Ориентировка</h1><p class="sub">' + esc(c.code) + " · " + esc(STATUS[c.status]) + '</p>'
+    + '<canvas class="poster sticky" id="poster" width="2126" height="1616" aria-label="Ориентировка"></canvas>'
+    + '<p class="muted">Шаблон «Обычный розыск». Водяной знак и запрет на использование в личных целях печатаются всегда. Здоровье, контакты семьи и данные следователя в ориентировку не попадают.</p>'
+    + (published ? '<div class="notice"><strong>Ориентировка опубликована</strong>Чтобы изменить текст, снимите её с публикации (статус «На проверке»), исправьте и опубликуйте снова.</div>' : "")
+    + '<h2>Фото (до 3, по порядку нажатия)</h2><div class="picks">' + photos + "</div>"
+    + '<h2>Текст</h2><form id="posterForm" oninput="posterInput(event)">' + POSTER_EDIT.map(([k, l, rows]) =>
+      '<label class="field" for="pt-' + k + '">' + esc(l) + "</label>" + (rows > 1 ? '<textarea id="pt-' + k + '" name="' + k + '" rows="' + rows + '" maxlength="1500"' + (published ? " disabled" : "") + ">" + esc(d[k]) + "</textarea>" : '<input id="pt-' + k + '" name="' + k + '" maxlength="200" value="' + esc(d[k]) + '"' + (published ? " disabled" : "") + ">")).join("") + "</form>"
+    + (raw.length ? '<div class="card"><h2 style="margin-top:0">Сведения от заявителя</h2>' + raw.map(([l, v]) => "<p><b>" + esc(l) + ":</b> " + esc(v) + "</p>").join("") + (published || !String(c.extra_info || "").trim() ? "" : '<button class="link inline" onclick="copyExtra()">Скопировать доп. сведения в «Дополнительно»</button>') + "</div>" : "")
+    + '<div class="stack">' + (published ? "" : btn("Сохранить текст", "savePosterText()", "outline") + btn("Вернуть текст из анкеты", "resetPosterText()", "outline"))
+    + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (published ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
+}
+
+function posterInput(e) {
+  if (!posterDraft || !e.target.name) return;
+  posterDraft[e.target.name] = e.target.value;
+  clearTimeout(posterTimer);
+  posterTimer = setTimeout(() => drawPoster(current, $("#poster"), posterDraft).catch(err => toast(errText(err))), 300);
+}
+function togglePosterPhoto(index) {
+  const path = current.photo_paths[Number(index)];
+  const list = posterDraft.photos, n = list.indexOf(path);
+  if (!path) return;
+  if (n >= 0) list.splice(n, 1);
+  else if (list.length < 3) list.push(path);
+  else { toast("В ориентировке не больше трёх фото"); return; }
+  render();
+}
+function copyExtra() {
+  const add = String(current.extra_info || "").trim();
+  if (!add) return;
+  posterDraft.extra = [posterDraft.extra, add].filter(Boolean).join(" ");
+  render();
+}
+function resetPosterText() {
+  posterDraft = posterDefaults(current);
+  render();
+  toast("Текст собран из анкеты заново. Нажмите «Сохранить текст», чтобы сохранить.");
+}
+async function savePosterText() {
+  if (busy || !current) return;
+  if (!posterDraft.photos.length) { toast("Выберите хотя бы одно фото"); return; }
+  await updateCurrent({ poster_text: posterDraft }, "Текст ориентировки сохранён");
 }
 
 // --- Ориентировка по шаблону «Обычный розыск» ---------------------------------
@@ -782,6 +843,8 @@ function poster() {
 const POSTER = { width: 2126, height: 1616, k: 1.5 };
 const POSTER_PHONES = cfg.posterPhones || "+996 555 230 490, +996 755 074 720";
 const POSTER_RED = "#ed1c24", POSTER_INK = "#231f20";
+const POSTER_MARK = cfg.posterWatermark || "SOB.KG";
+const POSTER_RULE = cfg.posterRule || "Запрещено использовать ориентировку в личных целях, изменять в ней данные, публиковать её с предложением вознаграждения и собирать по ней добровольцев.";
 const SANS = "PosterArial, Arial, sans-serif", HEAVY = "PosterHeavy, 'Franklin Gothic Heavy', 'Arial Black', sans-serif";
 let posterAssets = null;
 
@@ -815,28 +878,56 @@ function posterTitle(c) {
   return "ПРОПАЛ ЧЕЛОВЕК!";
 }
 
-/** Абзацы ориентировки: [[жирное начало, обычный текст, цвет]]. Пустые сведения пропускаются. */
-function posterParagraphs(c) {
+/** Текст ориентировки, собранный из анкеты. Координатор может его поправить. */
+function posterDefaults(c) {
   const [y, m, d] = String(c.missing_date).slice(0, 10).split("-");
   const when = d + "." + m + "." + y.slice(2) + (c.missing_time ? " в " + fmtTime(c.missing_time) : "");
-  const dressed = c.gender === "Мужской" ? "Был одет:" : c.gender === "Женский" ? "Была одета:" : "Был(а) одет(а):";
-  const build = { "Худощавое": "худощавого", "Среднее": "среднего", "Плотное": "плотного" }[c.build];
+  const buildWord = { "Худощавое": "худощавого", "Спортивное": "спортивного", "Среднее": "среднего", "Плотное": "плотного", "Полное": "полного" }[c.build];
+  const ownBuild = !buildWord && !["", "Неизвестно"].includes(String(c.build || "").trim()) ? "телосложение: " + String(c.build).trim().toLowerCase() : "";
   const look = [
     /^\d{2,3}$/.test(String(c.height).trim()) ? "рост " + String(c.height).trim() + " см" : "",
     /^\d{2,3}$/.test(String(c.weight).trim()) ? "вес " + String(c.weight).trim() + " кг" : "",
-    build ? build + " телосложения" : "",
+    buildWord ? buildWord + " телосложения" : ownBuild,
   ].filter(Boolean).join(", ");
-  const marks = String(c.marks || "").trim();
-  const belongings = String(c.belongings || "").trim();
+  const unknown = ["", "Нет", "нет", "Нет сведений", "Неизвестно"];
+  const keep = v => unknown.includes(String(v || "").trim()) ? "" : String(v).trim();
+  const flags = (c.health_flags || []).map(f => HEALTH_FLAGS[f] || f);
+  return {
+    title: posterTitle(c),
+    name: String(c.full_name).trim().split(/\s+/).slice(0, 2).join(" ") + ", " + c.birth_year + " г.р.",
+    circumstances: when + " в последний раз видели по адресу: " + c.place + ". Дальнейшее местонахождение неизвестно по настоящее время.",
+    health: flags.length ? flags.join(". ") + "." : "",
+    clothes: String(c.clothes || "").trim(),
+    look: look ? look + "." : "",
+    belongings: keep(c.belongings),
+    marks: keep(c.marks),
+    extra: "",
+    photos: (c.photo_paths || []).slice(0, 1),
+  };
+}
+
+/** Текст для печати: сохранённая правка координатора поверх собранного из анкеты. */
+function posterData(c) {
+  const saved = c.poster_text && typeof c.poster_text === "object" ? c.poster_text : {};
+  const d = posterDefaults(c);
+  for (const k of Object.keys(d)) if (k in saved) d[k] = k === "photos" ? [...(saved.photos || [])].filter(p => (c.photo_paths || []).includes(p)).slice(0, 3) : String(saved[k] ?? "");
+  if (!d.photos.length) d.photos = (c.photo_paths || []).slice(0, 1);
+  return d;
+}
+
+/** Абзацы ориентировки: [жирное начало, текст, цвет, весь абзац жирный]. Пустые пропускаются. */
+function posterParagraphs(c, d) {
+  const dressed = c.gender === "Мужской" ? "Был одет:" : c.gender === "Женский" ? "Была одета:" : "Был(а) одет(а):";
   const had = c.gender === "Мужской" ? "При себе имел:" : c.gender === "Женский" ? "При себе имела:" : "При себе имел(а):";
-  const unknown = ["", "Нет", "Нет сведений", "Неизвестно"];
   return [
-    ["", when + " в последний раз видели по адресу: " + c.place + ". Дальнейшее местонахождение неизвестно по настоящее время.", POSTER_RED],
-    [dressed, c.clothes, POSTER_INK],
-    look ? ["Приметы:", look + ".", POSTER_INK] : null,
-    unknown.includes(belongings) ? null : [had, belongings, POSTER_INK],
-    unknown.includes(marks) ? null : ["Особые приметы:", marks, POSTER_INK],
-  ].filter(Boolean);
+    ["", d.circumstances, POSTER_RED],
+    ["", d.health, POSTER_RED, true],
+    [dressed, d.clothes, POSTER_INK],
+    ["Приметы:", d.look, POSTER_INK],
+    [had, d.belongings, POSTER_INK],
+    ["Особые приметы:", d.marks, POSTER_INK],
+    ["", d.extra, POSTER_INK],
+  ].filter(p => String(p[1] || "").trim());
 }
 
 /** Учебные рисунки (SVG без размеров) сначала переводим в обычную картинку, иначе обрезка неверна. */
@@ -848,15 +939,14 @@ function rasterPhoto(photo, src) {
   return canvas;
 }
 
-async function drawPoster(c, p) {
-  const src = photoSrc(c.photo_paths?.[0]);
-  if (!src) throw new Error("Не удалось загрузить фото для ориентировки.");
-  const photo = new Image();
-  photo.crossOrigin = "anonymous";
-  photo.src = src;
+async function drawPoster(c, p, data) {
+  const d = data || posterData(c);
+  const srcs = d.photos.map(photoSrc).filter(Boolean);
+  if (!srcs.length) throw new Error("Не удалось загрузить фото для ориентировки.");
+  const photos = srcs.map(src => { const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; return img; });
   const [background] = await Promise.all([
     loadPosterAssets(),
-    photo.decode().catch(() => { throw new Error("Не удалось открыть фото для ориентировки."); }),
+    ...photos.map(img => img.decode().catch(() => { throw new Error("Не удалось открыть фото для ориентировки."); })),
   ]);
 
   const { width, height, k } = POSTER;
@@ -866,11 +956,33 @@ async function drawPoster(c, p) {
 
   // Фото заполняет белую рамку шаблона; лишнее обрезается по краям (чуть больше снизу:
   // на портретах лицо обычно в верхней части).
+  // До трёх фото: одно — на всю рамку; два — рядом; три — большое сверху и два снизу.
   const [bx, by, bw, bh] = [79, 186, 502, 628].map(v => v * k);
-  const source = rasterPhoto(photo, src);
-  const scale = Math.max(bw / source.width, bh / source.height);
-  const sw = bw / scale, sh = bh / scale;
-  ctx.drawImage(source, (source.width - sw) / 2, (source.height - sh) / 3, sw, sh, bx, by, bw, bh);
+  const gap = 6 * k, half = (bw - gap) / 2, top = 410 * k;
+  const boxes = photos.length === 1 ? [[bx, by, bw, bh]]
+    : photos.length === 2 ? [[bx, by, half, bh], [bx + half + gap, by, half, bh]]
+    : [[bx, by, bw, top], [bx, by + top + gap, half, bh - top - gap], [bx + half + gap, by + top + gap, half, bh - top - gap]];
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(bx, by, bw, bh);
+  photos.forEach((photo, i) => {
+    const [x, y, w, h] = boxes[i];
+    const source = rasterPhoto(photo, srcs[i]);
+    const scale = Math.max(w / source.width, h / source.height);
+    const sw = w / scale, sh = h / scale;
+    ctx.drawImage(source, (source.width - sw) / 2, (source.height - sh) / 3, sw, sh, x, y, w, h);
+  });
+  // Водяной знак поверх фото: ориентировку не получится выдать за свою, просто обрезав рамку.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip();
+  ctx.translate(bx + bw / 2, by + bh / 2); ctx.rotate(-Math.PI / 6);
+  ctx.font = "700 " + (34 * k).toFixed(1) + "px " + SANS; ctx.textAlign = "center";
+  ctx.lineWidth = 1.5 * k; ctx.strokeStyle = "rgba(35, 31, 32, 0.28)"; ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+  for (let row = -6; row <= 6; row++) {
+    const t = (POSTER_MARK + "      ").repeat(4);
+    ctx.fillText(t, (row % 2) * 60 * k, row * 95 * k);
+    ctx.strokeText(t, (row % 2) * 60 * k, row * 95 * k);
+  }
+  ctx.restore();
 
   const font = (family, weight, size) => weight + " " + (size * k).toFixed(1) + "px " + family;
   // Размер, при котором строка влезает в ширину (в пунктах).
@@ -881,7 +993,7 @@ async function drawPoster(c, p) {
   };
 
   // Заголовок с красным градиентом, как в шаблоне.
-  const title = posterTitle(c);
+  const title = d.title || posterTitle(c);
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   fit(title, SANS, "700", 133.8, 1290, 70);
   const grad = ctx.createLinearGradient(60 * k, 0, 1364 * k, 0);
@@ -893,17 +1005,17 @@ async function drawPoster(c, p) {
   const place = "КЫРГЫЗСТАН, г. Бишкек";
   fit(place, HEAVY, "900", 47.6, 740, 28);
   ctx.fillText(place, 614 * k, 234 * k);
-  const name = String(c.full_name).trim().split(/\s+/).slice(0, 2).join(" ") + ", " + c.birth_year + " г.р.";
+  const name = d.name;
   fit(name, HEAVY, "900", 82.4, 740, 26);
   ctx.fillText(name, 614 * k, 312 * k);
 
   // Основной текст: справа от фото, ниже ~y=600 обтекает QR-код. Не влезает — шрифт меньше.
-  const paragraphs = posterParagraphs(c);
+  const paragraphs = posterParagraphs(c, d);
   const layout = size => {
     const lines = [], lh = size * 1.11;
     let y = 380;
-    for (const [lead, text, color] of paragraphs) {
-      const words = [...(lead ? lead.split(" ").map(w => ({ w, bold: true })) : []), ...String(text).split(/\s+/).filter(Boolean).map(w => ({ w, bold: false }))];
+    for (const [lead, text, color, strong] of paragraphs) {
+      const words = [...(lead ? lead.split(" ").map(w => ({ w, bold: true, lead: true })) : []), ...String(text).split(/\s+/).filter(Boolean).map(w => ({ w, bold: !!strong }))];
       let line = [], lineW = 0;
       const maxW = () => (y > 610 ? 410 : 725) * k;
       for (const word of words) {
@@ -924,7 +1036,7 @@ async function drawPoster(c, p) {
     let x = 632 * k;
     line.forEach((word, i) => {
       ctx.font = font(SANS, word.bold ? "700" : "400", size);
-      ctx.fillStyle = word.bold ? POSTER_INK : color;
+      ctx.fillStyle = word.lead ? POSTER_INK : color;
       const t = (i ? " " : "") + word.w;
       ctx.fillText(t, x, y * k);
       x += ctx.measureText(t).width;
@@ -934,11 +1046,15 @@ async function drawPoster(c, p) {
   // Низ: призыв и телефоны.
   ctx.textAlign = "center"; ctx.fillStyle = POSTER_INK;
   const ask = "Всех, кто владеет информацией о пропавшем человеке просьба сообщить по телефонам:";
-  fit(ask, SANS, "700", 28, 1270, 18);
-  ctx.fillText(ask, 718 * k, 948 * k);
+  fit(ask, SANS, "700", 26, 1270, 18);
+  ctx.fillText(ask, 718 * k, 938 * k);
   ctx.fillStyle = POSTER_RED;
-  fit(POSTER_PHONES, SANS, "700", 75.7, 1270, 40);
-  ctx.fillText(POSTER_PHONES, 718 * k, 1024 * k);
+  fit(POSTER_PHONES, SANS, "700", 64, 1270, 40);
+  ctx.fillText(POSTER_PHONES, 718 * k, 998 * k);
+  // Запрет организации — на каждой ориентировке.
+  ctx.fillStyle = POSTER_INK;
+  fit(POSTER_RULE, SANS, "700", 14, 1270, 9);
+  ctx.fillText(POSTER_RULE, 718 * k, 1026 * k);
 
   // Учебная ориентировка: крупная надпись поперёк, чтобы её не приняли за настоящую.
   if (DEMO || c.is_demo) {
@@ -955,7 +1071,7 @@ async function drawPoster(c, p) {
 }
 
 async function posterBlob(c, canvas) {
-  await drawPoster(c, canvas);
+  await drawPoster(c, canvas, posterDraftId === c.id ? posterDraft : null);
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => {
       if (blob) resolve(blob);
@@ -992,7 +1108,8 @@ async function approvePoster() {
     const blob = await posterBlob(c, $("#poster"));
     const posterPath = c.code + "/" + crypto.randomUUID() + ".png";
     await q(sb.storage.from("posters").upload(posterPath, blob, { contentType: "image/png", cacheControl: "0" }));
-    const published = await q(sb.from("cases").update({ status: "published", poster_path: posterPath })
+    const text = posterDraftId === c.id ? posterDraft : posterData(c);
+    const published = await q(sb.from("cases").update({ status: "published", poster_path: posterPath, poster_text: text })
       .eq("id", c.id).eq("updated_at", c.updated_at).neq("status", "published").select("id").maybeSingle());
     if (!published) {
       await q(sb.storage.from("posters").remove([posterPath]));

@@ -2,6 +2,9 @@
 // сообщения очевидцев и завершение поиска. Права проверяет база (RLS): эти запросы
 // работают только под аккаунтом с ролью «координатор».
 
+import { Platform } from 'react-native';
+
+import { config } from '@/config';
 import { tx } from '@/lib/i18n';
 import { supabase, q } from '@/lib/supabase';
 import type { Case, CaseStatus, ClarificationRequest } from '@/lib/cases';
@@ -90,4 +93,22 @@ export function completeness(c: Case): [string, boolean][] {
     [tx('Фото и контакт заявителя'), c.photo_paths.length >= 2 && filled(c.applicant_phone)],
     [tx('Номер ЕРПП и данные следователя'), filled(c.erpp_number) && filled(c.investigator_name) && filled(c.investigator_phone)],
   ];
+}
+
+/**
+ * Редактор ориентировки на сайте координатора (картинка по шаблону организации рисуется там).
+ * В браузере сайт открыт на том же адресе, поэтому вход координатора общий.
+ */
+export function posterEditorUrl(caseId: string): string {
+  const base = config.coordinatorUrl
+    || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + '/coordinator/' : '')
+    || (config.websiteUrl ? new URL('coordinator/', config.websiteUrl).href : '');
+  return base ? base.replace(/\/?$/, '/') + '#/poster/' + encodeURIComponent(caseId) : '';
+}
+
+/** Сколько новых заявок ждут координатора (значок на вкладке «Входящие»). */
+export async function countNewCases(): Promise<number> {
+  const { count, error } = await supabase.from('cases').select('id', { count: 'exact', head: true }).eq('status', 'new');
+  if (error) throw error;
+  return count ?? 0;
 }

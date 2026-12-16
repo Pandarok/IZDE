@@ -50,6 +50,7 @@ tests/db/                тесты прав доступа (Python, pytest)
    - `supabase/migrations/20261216000007_phone_and_lengths.sql` — телефон в профиле в формате +996 и ограничение длины имён
    - `supabase/migrations/20261216000008_coordinator_requests.sql` — запрос уточнения от координатора и причина завершения поиска
    - `supabase/migrations/20261217000009_simple_form.sql` — анкета без регистрации: адрес пропажи, особенности, дополнительные сведения, отметки о здоровье
+   - `supabase/migrations/20261217000010_poster_editor_telegram.sql` — текст ориентировки от координатора и уведомление в Telegram о новой заявке
    - `supabase/seed.sql` — учебные заявки (по желанию)
 3. **Authentication → Sign In / Providers → Email**: вход по e-mail включён по умолчанию.
    На время хакатона выключите **Confirm email**: встроенная почта Supabase отправляет
@@ -107,6 +108,27 @@ python3 -m http.server 8080 --directory web
 - `hotline` — номер горячей линии на страницах сайта («Сразу звоните в милицию: …»).
 - `posterPhones` — телефоны внизу ориентировки (по умолчанию — из шаблона «Обычный розыск»,
   см. `web/poster/README.md`).
+
+## Уведомления координаторам в Telegram
+
+О каждой новой заявке база сама пишет в Telegram (миграция 010, расширение `pg_net`).
+В сообщении только номер заявки, район, отметка «нужна срочная помощь» и ссылка —
+без имени и данных семьи.
+
+1. В Telegram откройте **@BotFather** → `/newbot` → получите токен бота. Никому его не пересылайте.
+2. Создайте группу координаторов и добавьте в неё бота.
+3. Откройте в браузере `https://api.telegram.org/bot<ТОКЕН>/getUpdates` и найдите
+   `"chat":{"id":-100…` — это номер группы (с минусом).
+4. В Supabase → SQL Editor выполните (подставьте свои значения):
+   ```sql
+   select vault.create_secret('<токен>', 'telegram_bot_token');
+   select vault.create_secret('<номер группы>', 'telegram_chat_id');
+   select vault.create_secret('https://izde-pilot.netlify.app', 'polaris_site_url');
+   ```
+   Токен хранится в Supabase Vault в зашифрованном виде, в коде и в git его нет.
+   Поменять: `select vault.update_secret(id, '<новый>') from vault.secrets where name = 'telegram_bot_token';`
+
+Пока токена нет, уведомления просто не отправляются. Ошибка Telegram никогда не мешает сохранить заявку.
 
 ## Онлайн-версия для заявителей и координаторов
 
