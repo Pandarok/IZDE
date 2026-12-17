@@ -29,6 +29,9 @@ type TextFieldProps = {
   error?: string;
   required?: boolean;
   testID?: string;
+  /** Ограничение длины (А-01): имена 150, строки 200, длинный текст 1000. */
+  maxLength?: number;
+  editable?: boolean;
 };
 
 export function TextField(p: TextFieldProps) {
@@ -45,9 +48,11 @@ export function TextField(p: TextFieldProps) {
         multiline={p.multiline}
         keyboardType={p.keyboardType}
         secureTextEntry={p.secure}
+        maxLength={p.maxLength}
+        editable={p.editable}
         autoComplete={p.autoComplete}
         autoCapitalize={p.keyboardType === 'email-address' || p.secure ? 'none' : 'sentences'}
-        style={[fieldStyles.input, p.multiline && fieldStyles.textarea, p.error ? { borderColor: colors.red } : null]}
+        style={[fieldStyles.input, p.multiline && fieldStyles.textarea, p.editable === false && fieldStyles.readonly, p.error ? { borderColor: colors.red } : null]}
       />
       <ErrorText text={p.error} />
     </View>
@@ -59,8 +64,8 @@ export const fieldStyles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.inputBorder,
-    borderRadius: 12,
-    minHeight: 52,
+    borderRadius: 10,
+    minHeight: 50,
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 16,
@@ -68,6 +73,7 @@ export const fieldStyles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   textarea: { minHeight: 90, textAlignVertical: 'top' },
+  readonly: { backgroundColor: colors.arctic, color: colors.muted },
   error: { color: colors.red, fontSize: 13, fontWeight: '600', marginTop: 5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.white, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14 },
@@ -77,6 +83,13 @@ export const fieldStyles = StyleSheet.create({
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.accentDark, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   boxOn: { backgroundColor: colors.accentDark },
   checkLabel: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.ink },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 14 },
+  optionOn: { borderColor: colors.burgundy, backgroundColor: '#FCF5F6' },
+  optionText: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  optionHint: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.silver, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: colors.burgundy },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.burgundy },
   picker: { borderWidth: 1, borderColor: colors.inputBorder, borderRadius: radius.md, minHeight: 52, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: colors.white },
   pickerText: { fontSize: 16, color: colors.ink },
 });

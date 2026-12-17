@@ -2,7 +2,6 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { DuplicateNotice, useDuplicateCheck } from '@/components/duplicate-check';
 import { FormField } from '@/components/fields';
 import { PhotoPicker, forgetPhoto, usePhotoUpload } from '@/components/photo-picker';
 import { useToast } from '@/components/toast';
@@ -35,7 +34,6 @@ export default function QuickScreen() {
 function QuickForm({ userId }: { userId: string }) {
   const { draft, ready, update, clear } = useDraft();
   const toast = useToast();
-  const duplicate = useDuplicateCheck();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const photos = usePhotoUpload(userId, draft.photoPaths, added => update(d => ({ photoPaths: [...d.photoPaths, ...added].slice(0, 3) })));
@@ -47,11 +45,10 @@ function QuickForm({ userId }: { userId: string }) {
     update(d => ({ values: { ...d.values, [key]: v } }));
     if (errors[key]) setErrors(e => ({ ...e, [key]: '' }));
   };
-  const next = async () => {
+  const next = () => {
     const errs = validateQuick(draft.values);
     setErrors(errs);
-    if (hasErrors(errs)) return;
-    if (await duplicate.check(draft.values, true)) update({ step: 1 });
+    if (!hasErrors(errs)) update({ step: 1 });
   };
   const fillDemo = async () => {
     update(d => ({ values: { ...d.values, ...QUICK_DEMO, missing_date: todayISO() } }));
@@ -124,12 +121,8 @@ function QuickForm({ userId }: { userId: string }) {
         }}
         hint={tr('Фото необязательно, но очень помогает. Видят только вы и координатор.')}
       />
-      <DuplicateNotice result={duplicate.forDraft(draft.values, true)} onReuse={id => {
-        clear();
-        router.replace({ pathname: '/case/[id]', params: { id } });
-      }} />
       {hasErrors(errors) ? <Text style={s.summaryError}>{tr('Проверьте отмеченные поля.')}</Text> : null}
-      <Button title={duplicate.forDraft(draft.values, true)?.matches.length ? tr('Нет, продолжить новую заявку') : tr('Проверить данные')} loading={duplicate.checking} disabled={photos.uploading || duplicate.checking} onPress={next} style={{ marginTop: 22 }} />
+      <Button title={tr('Проверить данные')} disabled={photos.uploading} onPress={next} style={{ marginTop: 22 }} />
       {config.demoMode ? <LinkButton title={tr('Заполнить учебным примером')} onPress={fillDemo} style={{ marginTop: 14 }} /> : null}
     </Screen>
   );

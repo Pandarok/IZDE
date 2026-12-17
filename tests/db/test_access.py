@@ -166,13 +166,12 @@ def test_applicant_sees_status_history_of_own_case_only(db):
 def test_repeat_case_is_detected_for_applicant(db):
     uid = db.make_user()
     db.as_user(uid)
-    earlier = insert_case(db, case_values(uid, full_name="Учебный случай А", birth_year=1954))[0]
     match = insert_case(db, case_values(
         uid, full_name="  учебный случай а ", birth_year=1954))[5]
-    assert match == earlier
+    assert str(match) == db.case_id("IZ-0041")
 
 
-def test_clarification_request_only_for_own_or_published_case(db):
+def test_clarification_request_only_for_own_case(db):
     uid = db.make_user()
     db.as_user(uid)
     own = insert_case(db, case_values(uid))[0]
@@ -182,14 +181,8 @@ def test_clarification_request_only_for_own_or_published_case(db):
     # статус заявки при этом не меняется (в прототипе заявитель мог снять публикацию)
     assert db.value("select status from public.cases where id = %s", [own]) == "new"
 
-    published = db.case_id("IZ-0039")
-    foreign = db.case_id("IZ-0041")
+    foreign = db.case_id("IZ-0039")
     db.as_user(uid)
-    db.conn.execute(
-        "insert into public.clarification_requests (case_id, message) values (%s, %s)",
-        [published, "Предлагаю исправление"])
-    assert db.value("select count(*) from public.clarification_requests where case_id = %s", [published]) == 1
-    assert db.value("select count(*) from public.cases where id = %s", [published]) == 0
     with db.raises("row-level security"):
         db.conn.execute(
             "insert into public.clarification_requests (case_id, message) values (%s, %s)",

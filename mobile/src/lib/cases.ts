@@ -7,10 +7,10 @@ import { supabase, q } from '@/lib/supabase';
 export type CaseStatus = 'new' | 'in_review' | 'needs_info' | 'published' | 'closed' | 'rejected';
 
 export const STATUS: Record<CaseStatus, string> = {
-  new: tx('Новая'),
+  new: tx('Новая заявка'),
   in_review: tx('На проверке'),
-  needs_info: tx('Требуется уточнение'),
-  published: tx('Опубликована'),
+  needs_info: tx('Нужны данные'),
+  published: tx('В поиске'),
   closed: tx('Поиск завершён'),
   rejected: tx('Отклонена'),
 };
@@ -32,6 +32,8 @@ export type CaseBase = {
   build: string;
   marks: string;
   clothes: string;
+  /** При себе имел(а) — необязательно. */
+  belongings: string;
   photo_paths: string[];
   poster_path?: string | null;
   /** Район Бишкека (пусто — не указан). */
@@ -62,103 +64,178 @@ export type Case = CaseBase & {
   consent_publication: boolean;
   verified: boolean;
   created_at: string;
+  /** Что координатор просит уточнить (видно заявителю при статусе «Нужны данные»). */
+  info_request: string;
+  close_reason: string;
+  close_note: string;
+  possible_match: string | null;
+  /** Видит только координатор (миграция 009). */
+  missing_address: string;
+  peculiarities: string;
+  extra_info: string;
+  health_flags: string[];
 };
 
 export type CaseEvent = { id: number; to_status: CaseStatus; created_at: string };
 export type ClarificationRequest = { id: number; message: string; created_at: string; resolved_at: string | null };
 
-// --- Поля формы из 7 шагов ---------------------------------------------------
+// --- Анкета: один вопрос — один экран -------------------------------------------
+// Пожелание организации: заявитель без регистрации отвечает на вопросы по одному,
+// крупно и просто. Поле может быть на экране не одно, если это один вопрос (дата и время).
 
-export type FieldKind = 'text' | 'tel' | 'number' | 'textarea' | 'choice' | 'date' | 'time';
-export type FieldDef = { key: string; label: string; kind: FieldKind; hint?: string; options?: string[]; optional?: boolean };
-export type StepDef = { title: string; sub: string; fields: FieldDef[] };
+export type FieldKind = 'text' | 'tel' | 'number' | 'textarea' | 'choice' | 'multi' | 'date' | 'time';
+export type FieldDef = {
+  key: string;
+  label: string;
+  kind: FieldKind;
+  hint?: string;
+  options?: string[];
+  optional?: boolean;
+  /** Пояснения к вариантам (примеры в скобках): показываются под вариантом. */
+  optionHints?: Record<string, string>;
+  /** Можно ответить своими словами, если ни один вариант не подходит. */
+  other?: boolean;
+  /** Подписи вариантов, если в базе хранится ключ (отметки о здоровье). */
+  optionLabels?: Record<string, string>;
+};
+export type QuestionDef = { title: string; hint?: string; fields: FieldDef[]; photos?: boolean; consent?: boolean };
 
 export const DISTRICTS = [tx('Ленинский'), tx('Октябрьский'), tx('Первомайский'), tx('Свердловский'), tx('Другой / неизвестно')];
-export const HEALTH = [tx('Нет'), tx('Неизвестно'), tx('Деменция / нарушения памяти'), tx('Особенности развития'), tx('Психическое заболевание'), tx('Другое')];
 
-export const STEPS: StepDef[] = [
+/** Отметки о здоровье. В ориентировке выделяются красным. */
+export const HEALTH_FLAGS: Record<string, string> = {
+  mental: tx('Страдает психическим заболеванием'),
+  medical: tx('Нуждается в медицинской помощи'),
+  disoriented: tx('Дезориентирован(а)'),
+};
+export const healthFlagsText = (flags: string[] | string | null | undefined) =>
+  (Array.isArray(flags) ? flags : String(flags ?? '').split(',')).filter(Boolean).map(f => HEALTH_FLAGS[f] ?? f).join(', ');
+
+const BUILD_HINTS: Record<string, string> = {
+  [tx('Худощавое')]: tx('худой, стройный'),
+  [tx('Спортивное')]: tx('подтянутый, крепкий'),
+  [tx('Среднее')]: tx('обычное'),
+  [tx('Плотное')]: tx('коренастый, широкий'),
+  [tx('Полное')]: tx('с лишним весом'),
+};
+
+export const QUESTIONS: QuestionDef[] = [
   {
-    title: tx('Заявление в милиции'),
-    sub: tx('Данные из зарегистрированного заявления.'),
-    fields: [
-      { key: 'erpp_number', label: tx('Регистрационный номер ЕРПП'), kind: 'text', hint: tx('Номер из талона-уведомления') },
-      { key: 'investigator_name', label: tx('Ф.И.О. следователя'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
-      { key: 'investigator_phone', label: tx('Телефон следователя'), kind: 'tel', hint: '+996 555 000 000' },
-      { key: 'investigator_district', label: tx('Район следователя'), kind: 'choice', options: DISTRICTS },
-    ],
+    title: tx('Номер заявления в милиции'),
+    hint: tx('Самое главное. Регистрационный номер ЕРПП есть в талоне-уведомлении. Без него заявку не примут.'),
+    fields: [{ key: 'erpp_number', label: tx('Регистрационный номер ЕРПП'), kind: 'text', hint: tx('Номер из талона-уведомления') }],
+  },
+  { title: tx('Кто ведёт дело?'), fields: [{ key: 'investigator_name', label: tx('Ф.И.О. следователя'), kind: 'text', hint: tx('Фамилия Имя Отчество') }] },
+  { title: tx('Телефон следователя'), fields: [{ key: 'investigator_phone', label: tx('Телефон следователя'), kind: 'tel', hint: '+996 555 000 000' }] },
+  { title: tx('Какой район ведёт дело?'), fields: [{ key: 'investigator_district', label: tx('Район следователя'), kind: 'choice', options: DISTRICTS }] },
+  { title: tx('Кого ищем?'), fields: [{ key: 'full_name', label: tx('Ф.И.О. пропавшего'), kind: 'text', hint: tx('Фамилия Имя Отчество') }] },
+  { title: tx('Год рождения'), fields: [{ key: 'birth_year', label: tx('Год рождения'), kind: 'number', hint: '1980' }] },
+  { title: tx('Пол'), fields: [{ key: 'gender', label: tx('Пол'), kind: 'choice', options: [tx('Женский'), tx('Мужской'), tx('Не указано')] }] },
+  {
+    title: tx('Откуда пропал(а)?'),
+    hint: tx('Адрес, откуда человек ушёл. В ориентировку не попадает.'),
+    fields: [{ key: 'missing_address', label: tx('Адрес пропажи'), kind: 'text', hint: tx('Улица, дом') }],
   },
   {
-    title: tx('Данные пропавшего'),
-    sub: tx('Введите информацию о человеке.'),
-    fields: [
-      { key: 'full_name', label: tx('Ф.И.О. пропавшего'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
-      { key: 'birth_year', label: tx('Год рождения'), kind: 'number', hint: '1980' },
-      { key: 'gender', label: tx('Пол'), kind: 'choice', options: [tx('Женский'), tx('Мужской'), tx('Не указано')] },
-    ],
-  },
-  {
-    title: tx('Обстоятельства исчезновения'),
-    sub: tx('Когда и где человека видели в последний раз?'),
+    title: tx('Когда видели в последний раз?'),
     fields: [
       { key: 'missing_date', label: tx('Дата исчезновения'), kind: 'date' },
       { key: 'missing_time', label: tx('Время исчезновения'), kind: 'time' },
-      { key: 'place', label: tx('Место исчезновения'), kind: 'text', hint: tx('Город, улица, ориентир') },
-      { key: 'district', label: tx('Район, где видели в последний раз'), kind: 'choice', options: DISTRICTS },
-      { key: 'destination', label: tx('Куда направлялся человек?'), kind: 'textarea', hint: tx('Если неизвестно, укажите это') },
     ],
   },
+  { title: tx('Где видели в последний раз?'), fields: [{ key: 'place', label: tx('Место исчезновения'), kind: 'text', hint: tx('Улица, остановка, ориентир') }] },
+  { title: tx('В каком районе?'), fields: [{ key: 'district', label: tx('Район, где видели в последний раз'), kind: 'choice', options: DISTRICTS }] },
+  { title: tx('Куда мог(ла) направиться?'), fields: [{ key: 'destination', label: tx('Куда направлялся человек?'), kind: 'textarea', hint: tx('Если неизвестно, укажите это') }] },
   {
-    title: tx('Внешность и одежда'),
-    sub: tx('Укажите известные приметы.'),
+    title: tx('Рост и вес'),
+    hint: tx('Примерно. Если не знаете — напишите «неизвестно».'),
     fields: [
       { key: 'height', label: tx('Рост (см)'), kind: 'text', hint: tx('165 или неизвестно') },
       { key: 'weight', label: tx('Вес (кг)'), kind: 'text', hint: tx('65 или неизвестно') },
-      { key: 'build', label: tx('Телосложение'), kind: 'choice', options: [tx('Худощавое'), tx('Среднее'), tx('Плотное'), tx('Неизвестно')] },
-      { key: 'marks', label: tx('Особые приметы'), kind: 'textarea', hint: tx('Шрамы, татуировки или нет сведений') },
-      { key: 'clothes', label: tx('Во что был одет(а)'), kind: 'textarea', hint: tx('Одежда, обувь, аксессуары') },
     ],
   },
   {
-    title: tx('Особенности здоровья'),
-    sub: tx('Видят только вы и координатор. В ориентировку не попадает.'),
+    title: tx('Телосложение'),
+    fields: [{ key: 'build', label: tx('Телосложение'), kind: 'choice', options: [...Object.keys(BUILD_HINTS), tx('Неизвестно')], optionHints: BUILD_HINTS, other: true }],
+  },
+  {
+    title: tx('Во что был(а) одет(а)?'),
+    hint: tx('Пишите так: вид одежды и цвет. Например: куртка чёрного цвета, штаны голубого цвета, ботинки коричневого цвета.'),
+    fields: [{ key: 'clothes', label: tx('Во что был одет(а)'), kind: 'textarea', hint: tx('Одежда, обувь, аксессуары') }],
+  },
+  {
+    title: tx('Особые приметы'),
+    hint: tx('То, по чему можно точно опознать человека: шрамы, татуировки, золотые зубы, родимые пятна. Если нет — напишите «нет».'),
+    fields: [{ key: 'marks', label: tx('Особые приметы'), kind: 'textarea', hint: tx('Шрамы, татуировки или нет сведений') }],
+  },
+  {
+    title: tx('Особенности'),
+    hint: tx('Хромота, заикание, особенности походки или речи. В ориентировку не попадает — это видит только координатор.'),
+    fields: [{ key: 'peculiarities', label: tx('Особенности'), kind: 'textarea', hint: tx('Если нет — оставьте пустым'), optional: true }],
+  },
+  { title: tx('Что было с собой?'), fields: [{ key: 'belongings', label: tx('При себе имел(а)'), kind: 'textarea', hint: tx('Сумка, телефон, документы — если известно'), optional: true }] },
+  {
+    title: tx('Здоровье'),
+    hint: tx('Отметьте всё, что подходит. Это выделят в ориентировке красным.'),
     fields: [
-      { key: 'health', label: tx('Особенности здоровья'), kind: 'choice', options: HEALTH },
-      { key: 'health_note', label: tx('Уточнение'), kind: 'textarea', hint: tx('Нет / неизвестно / описание') },
+      { key: 'health_flags', label: tx('Отметки о здоровье'), kind: 'multi', options: Object.keys(HEALTH_FLAGS), optionLabels: HEALTH_FLAGS, optional: true },
+      { key: 'health_note', label: tx('Уточнение'), kind: 'textarea', hint: tx('Диагноз, лекарства — если нужно'), optional: true },
+    ],
+  },
+  {
+    title: tx('Недееспособность и инвалидность'),
+    fields: [
       { key: 'legal_capacity', label: tx('Признан(а) недееспособным(ой)'), kind: 'choice', options: [tx('Да'), tx('Нет'), tx('Неизвестно')] },
       { key: 'disability_group', label: tx('Группа инвалидности'), kind: 'choice', options: [tx('Нет'), 'I', 'II', 'III', tx('Неизвестно')] },
     ],
   },
   {
-    title: tx('Фото и контакты'),
-    sub: tx('Добавьте 2–3 фотографии: портрет и в полный рост.'),
+    title: tx('Телефон и соцсети пропавшего'),
+    hint: tx('Если известны. Можно пропустить.'),
     fields: [
-      { key: 'missing_phones', label: tx('Номера телефонов пропавшего'), kind: 'text', hint: tx('Нет сведений') },
-      { key: 'social_links', label: tx('Ссылки на соцсети'), kind: 'textarea', hint: tx('Нет сведений') },
+      { key: 'missing_phones', label: tx('Номера телефонов пропавшего'), kind: 'text', hint: tx('Нет сведений'), optional: true },
+      { key: 'social_links', label: tx('Ссылки на соцсети'), kind: 'textarea', hint: tx('Нет сведений'), optional: true },
     ],
   },
+  { title: tx('Фотографии'), fields: [], photos: true },
   {
-    title: tx('Заявитель и согласие'),
-    sub: tx('Проверьте контактную информацию.'),
+    title: tx('Дополнительные сведения'),
+    hint: tx('Всё, что может помочь: плохое настроение в последние дни, забывчивость, терялся(лась) ли раньше и где нашли.'),
+    fields: [{ key: 'extra_info', label: tx('Дополнительные сведения'), kind: 'textarea', hint: tx('Можно пропустить'), optional: true }],
+  },
+  {
+    title: tx('Ваши контакты'),
+    hint: tx('Координатор свяжется с вами по этому номеру (WhatsApp).'),
     fields: [
       { key: 'applicant_name', label: tx('Ф.И.О. заявителя'), kind: 'text', hint: tx('Фамилия Имя Отчество') },
       { key: 'applicant_phone', label: tx('Телефон заявителя'), kind: 'tel', hint: '+996 555 000 000' },
     ],
   },
+  { title: tx('Согласие на публикацию'), fields: [], consent: true },
 ];
 
-export const ALL_FIELDS = STEPS.flatMap(s => s.fields);
-export const PHOTO_STEP = 5;
+export const ALL_FIELDS = QUESTIONS.flatMap(q => q.fields);
+export const PHOTO_QUESTION = QUESTIONS.findIndex(q => q.photos);
 /** Поля, которые видит любой посетитель в опубликованной ориентировке. */
-export const PUBLIC_FIELDS = ['missing_date', 'missing_time', 'place', 'district', 'destination', 'height', 'weight', 'build', 'marks', 'clothes'];
+export const PUBLIC_FIELDS = ['missing_date', 'missing_time', 'place', 'district', 'destination', 'height', 'weight', 'build', 'marks', 'clothes', 'belongings'];
+
+/** Значение поля для показа: дата, время, отметки о здоровье. */
+export function fieldText(f: FieldDef, v: unknown, fmt: { date: (s: string) => string; time: (s: string) => string }): string {
+  if (f.kind === 'multi') return healthFlagsText(v as string[] | string);
+  const text = String(v ?? '');
+  return f.kind === 'date' ? fmt.date(text) : f.kind === 'time' ? fmt.time(text) : text;
+}
 
 /** Учебный пример для кнопки «Заполнить учебным примером». */
 export const DEMO_VALUES: Record<string, string> = {
   erpp_number: 'DEMO-0002', investigator_name: 'Учебный следователь', investigator_phone: '+996 000 000 000',
   investigator_district: 'Ленинский', district: 'Октябрьский', full_name: 'Учебный случай Д', birth_year: '1952', gender: 'Не указано',
   missing_time: '10:30', place: 'Учебный адрес, Бишкек', destination: 'Неизвестно', height: '165', weight: '65',
-  build: 'Среднее', marks: 'Нет сведений', clothes: 'Куртка, тёмные брюки, обувь', health: 'Нет', health_note: 'Нет',
+  build: 'Среднее', marks: 'Нет сведений', clothes: 'Куртка, тёмные брюки, обувь', belongings: 'Чёрная сумка, телефон', health: 'Нет', health_note: 'Нет',
   legal_capacity: 'Неизвестно', disability_group: 'Нет', missing_phones: 'Нет сведений', social_links: 'Нет сведений',
   applicant_name: 'Учебный заявитель', applicant_phone: '+996 000 000 000',
+  missing_address: 'Учебная улица, 1', peculiarities: 'Немного прихрамывает', health_flags: 'medical',
+  extra_info: 'Последние дни был задумчивым',
 };
 
 // --- Быстрая заявка ------------------------------------------------------------
@@ -256,6 +333,10 @@ export async function submitCase(values: Record<string, string>, photoPaths: str
   const row: Record<string, unknown> = {};
   for (const f of ALL_FIELDS) row[f.key] = (values[f.key] ?? '').trim();
   row.birth_year = Number(row.birth_year);
+  const flags = String(row.health_flags).split(',').filter(Boolean);
+  row.health_flags = flags;
+  // Прежнее поле «Особенности здоровья» (его показывают сайт и старые версии) — из отметок.
+  row.health = flags.length ? healthFlagsText(flags) : 'Нет';
   row.missing_time = row.missing_time || null;
   row.photo_paths = photoPaths;
   row.police_report_confirmed = true;

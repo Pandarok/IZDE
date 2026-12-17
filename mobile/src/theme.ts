@@ -1,27 +1,39 @@
-// Цвета и отступы — те же, что в веб-версии (web/style.css).
+// Дизайн-система Polaris: Navy, Steel, Burgundy, Silver, Arctic (как на сайте, web/style.css).
+// Имена ниже прежние (ink, accent…), чтобы все экраны получили новую палитру без правок.
+const navy = '#0B192C';
+const steel = '#344C65';
+const burgundy = '#921F32';
+const silver = '#B9C4CF';
+const arctic = '#F5F7FA';
+
 export const colors = {
-  ink: '#263440',
-  accent: '#EB873B',
-  accentDark: '#a85821',
-  peach: '#F6E3D2',
-  peachText: '#623e23',
-  bg: '#F8F7F4',
-  muted: '#657480',
-  line: '#e4e4df',
-  inputBorder: '#d3d7d7',
+  navy,
+  steel,
+  burgundy,
+  silver,
+  arctic,
+  ink: navy,
+  accent: burgundy, // основная кнопка
+  accentDark: burgundy, // ссылки, выбранная вкладка, отметки
+  peach: '#F6E3E6', // светлый бордовый: статусы «В поиске», подсказки
+  peachText: '#6E1726',
+  bg: arctic,
+  muted: '#5B6B7E',
+  line: '#DDE3EA',
+  inputBorder: silver,
   white: '#ffffff',
-  green: '#27704b',
-  greenBg: '#e0efe4',
-  red: '#a93d35',
-  redBg: '#f6e1de',
-  warningBg: '#fae8e5',
-  warningText: '#8e352c',
-  grayBg: '#edf0f1',
-  demoBg: '#f0ede7',
-  photoBg: '#e9e5df',
+  green: '#2F6B4F',
+  greenBg: '#E2EFE7',
+  red: burgundy,
+  redBg: '#F6E3E6',
+  warningBg: '#F6E3E6',
+  warningText: burgundy,
+  grayBg: '#E5EBF1',
+  demoBg: '#E9EEF3',
+  photoBg: steel,
 };
 
-export const radius = { sm: 11, md: 13, lg: 16, xl: 24 };
+export const radius = { sm: 10, md: 12, lg: 14, xl: 16 };
 
 // Бесплатный хостинг Netlify показывает внизу справа плашку «Powered by Netlify»
 // высотой около 60 px вместе с отступом от края. В веб-версии оставляем под меню и контентом место для неё,

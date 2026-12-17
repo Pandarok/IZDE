@@ -2,7 +2,6 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 
-import { CaseMatch } from '@/components/case-match';
 import { TextField } from '@/components/fields';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, Empty, H2, Loading, Muted, Notice, P, Photo, Screen, Summary } from '@/components/ui';
@@ -10,6 +9,7 @@ import { config } from '@/config';
 import { useAuth } from '@/lib/auth';
 import {
   ALL_FIELDS,
+  fieldText,
   PUBLIC_FIELDS,
   STATUS,
   fetchCase,
@@ -28,8 +28,9 @@ import { tr } from '@/lib/i18n';
 
 export default function CaseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
-  const signedIn = !!session;
+  const { account } = useAuth();
+  // Анонимный заявитель статусы не видит — только опубликованные ориентировки.
+  const signedIn = account;
   const load = useCallback(async () => {
     const detail = await fetchCase(id, signedIn);
     if (detail) await resolvePhotos(detail.data.photo_paths);
@@ -55,10 +56,7 @@ export default function CaseScreen() {
         </View>
       </View>
       {data.kind === 'own' ? (
-        <>
-          <CaseMatch key={c.id} id={c.id} />
-          <OwnCase c={data.data} events={data.events} requests={data.requests} onChanged={reload} />
-        </>
+        <OwnCase c={data.data} events={data.events} requests={data.requests} onChanged={reload} />
       ) : (
         <PublicCase c={c} poster={data.poster} />
       )}
@@ -68,9 +66,7 @@ export default function CaseScreen() {
 
 function rows(c: Record<string, unknown>, keys?: string[]): [string, string][] {
   return ALL_FIELDS.filter(f => !keys || keys.includes(f.key)).map(f => {
-    const v = c[f.key];
-    const text = f.kind === 'date' ? fmtDate(String(v ?? '')) : f.kind === 'time' ? fmtTime(String(v ?? '')) : String(v ?? '');
-    return [f.label, text];
+    return [f.label, fieldText(f, c[f.key], { date: fmtDate, time: fmtTime })];
   });
 }
 
@@ -88,29 +84,13 @@ function Photos({ paths }: { paths: string[] }) {
 
 function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
   const toast = useToast();
-  const { session } = useAuth();
-  const [correction, setCorrection] = useState('');
-  const [sendingCorrection, setSendingCorrection] = useState(false);
-  const suggestCorrection = async () => {
-    if (!correction.trim() || correction.trim().length > 2000) return;
-    setSendingCorrection(true);
-    try {
-      await sendClarification(c.id, correction);
-      setCorrection('');
-      toast(tr('Запрос отправлен координатору'));
-    } catch (e) {
-      toast(errText(e));
-    } finally {
-      setSendingCorrection(false);
-    }
-  };
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const share = async () => {
     const browser = Platform.OS === 'web';
     const url = config.websiteUrl
       ? new URL(`case/${encodeURIComponent(c.id)}`, config.websiteUrl).href
       : browser ? window.location.origin + window.location.pathname : '';
-    const prefix = config.demoMode || c.is_demo ? tr('Учебная ориентировка IZDE') : tr('Ориентировка IZDE');
+    const prefix = config.demoMode || c.is_demo ? tr('Учебная ориентировка Polaris') : tr('Ориентировка Polaris');
     try {
       if (!browser && !url) {
         // Адрес сайта не задан: ссылку дать нельзя, поэтому отправляем текст ориентировки.
@@ -138,8 +118,7 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
       </Notice>
       <Button title={tr('Позвонить {hotline}', { hotline: config.hotline })} icon="phone" variant="dark" onPress={() => Linking.openURL('tel:' + config.hotline)} />
       <Button
-        title={tr('Я видел(а) этого человека')}
-        icon="info"
+        title={tr('Сообщить информацию')}
         onPress={() => router.push({ pathname: '/sighting/[id]', params: { id: c.id } })}
         style={{ marginTop: 10 }}
       />
@@ -152,15 +131,6 @@ function PublicCase({ c, poster }: { c: CaseBase; poster: string | null }) {
         <Summary rows={rows(c, PUBLIC_FIELDS)} />
         <Photos paths={c.photo_paths} />
       </Card>
-      {session ? (
-        <Card>
-          <H2>{tr('Предложить исправление')}</H2>
-          <P>{tr('Запрос увидит координатор. Сама ориентировка не изменится.')}</P>
-          <TextField label={tr('Что нужно исправить или добавить?')} value={correction} onChange={setCorrection} multiline />
-          <Button title={tr('Отправить координатору')} variant="outline" loading={sendingCorrection}
-            disabled={!correction.trim() || correction.trim().length > 2000} onPress={suggestCorrection} />
-        </Card>
-      ) : null}
       {config.demoMode || c.is_demo ? <Muted>{tr('Учебное объявление. Не распространяйте как реальный розыск.')}</Muted> : null}
     </>
   );
@@ -207,6 +177,14 @@ function OwnCase({ c, events, requests, onChanged }: OwnProps) {
             {tr('Чтобы координатор мог опубликовать ориентировку, дополните подробную анкету: данные заявления в милиции, приметы и 2–3 фото.')}
           </Text>
           <Button title={tr('Дополнить анкету')} onPress={() => router.push({ pathname: '/complete/[id]', params: { id: c.id } })} />
+        </Notice>
+      ) : null}
+      {c.status === 'needs_info' && c.info_request ? (
+        <Notice title={tr('Координатор просит уточнить')} tone="warning" icon="alert">
+          <Text style={{ color: colors.warningText, fontSize: 15, lineHeight: 21 }}>{String(c.info_request)}</Text>
+          <Text style={{ color: colors.warningText, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
+            {quick ? tr('Дополните анкету или ответьте координатору ниже.') : tr('Ответьте координатору ниже, в «Запросе на уточнение».')}
+          </Text>
         </Notice>
       ) : null}
       <Timeline status={c.status} />
@@ -265,7 +243,8 @@ const s = StyleSheet.create({
   name: { fontSize: 23, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
   photos: { flexDirection: 'row', gap: 8, marginTop: 8 },
   photo: { flex: 1, maxWidth: '32%', height: undefined, aspectRatio: 3 / 4 },
-  poster: { width: '100%', aspectRatio: 900 / 1125, marginTop: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  poster: { width: '100%', aspectRatio: 1417 / 1077, // шаблон «Обычный розыск», горизонтальный
+    marginTop: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
   tlRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   dot: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#bac3c6' },
   tlText: { fontSize: 15, color: colors.ink },

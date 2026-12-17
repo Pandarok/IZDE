@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "IZDE",
+    "name": "Polaris",
     "slug": "izde",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#263440",
+        "backgroundColor": "#0B192C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -28,16 +28,16 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "IZDE"
+      "name": "Polaris"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#263440",
+          "backgroundColor": "#0B192C",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 160
+          "imageWidth": 200
         }
       ],
       "@react-native-community/datetimepicker",

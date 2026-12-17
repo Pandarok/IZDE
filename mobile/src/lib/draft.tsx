@@ -33,7 +33,8 @@ type DraftContextValue = {
   reset: () => void;
 };
 
-const DEFAULT_KEY = 'izde-draft-v1';
+// v2: анкета «по одному вопросу» — номера шагов прежнего черновика не подходят.
+const DEFAULT_KEY = 'polaris-draft-v2';
 const DraftContext = createContext<DraftContextValue | null>(null);
 
 type ProviderProps = {

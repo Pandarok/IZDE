@@ -3,22 +3,22 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorText, TextField } from '@/components/fields';
+import { Icon } from '@/components/icon';
+import { Logo } from '@/components/logo';
 import { Button, LinkButton, Muted, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { tr } from '@/lib/i18n';
 import { errText } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { tr } from '@/lib/i18n';
 
+/** Вход для координаторов. Заявителям вход не нужен: заявка подаётся без регистрации. */
 export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
-  const { signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [checkMail, setCheckMail] = useState(false);
-  const signup = mode === 'signup';
 
   const submit = async () => {
     setError('');
@@ -26,19 +26,8 @@ export default function LoginScreen() {
     if (password.length < 6) return setError(tr('Пароль должен быть не короче 6 символов.'));
     setBusy(true);
     try {
-      if (signup) {
-        const signedIn = await signUp(email, password);
-        if (!signedIn) {
-          setCheckMail(true);
-          setBusy(false);
-          return;
-        }
-      } else {
-        await signIn(email, password);
-      }
-      // Возвращаемся туда, откуда пришли (например, к форме заявки).
+      await signIn(email, password);
       if (next) router.replace(next as Href);
-      else if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (e) {
       setError(errText(e));
@@ -46,47 +35,31 @@ export default function LoginScreen() {
     }
   };
 
-  if (checkMail) {
-    return (
-      <Screen>
-        <View style={s.box}>
-          <Text style={s.title}>{tr('Проверьте почту')}</Text>
-          <Muted>{tr('Мы отправили письмо на {email}. Откройте ссылку из письма, затем войдите.', { email: email.trim() })}</Muted>
-        </View>
-        <Button title={tr('Войти')} onPress={() => { setCheckMail(false); setMode('signin'); }} />
-      </Screen>
-    );
-  }
-
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
         <View style={s.box}>
-          <Text style={s.brand}>
-            izde<Text style={{ color: colors.accent }}>.</Text>
-          </Text>
-          <Text style={s.title}>{signup ? tr('Регистрация') : tr('Вход')}</Text>
-          <Muted style={{ textAlign: 'center' }}>
-            {next ? tr('Чтобы подать заявку и следить за её статусом, войдите в аккаунт.') : tr('Войдите, чтобы подавать заявки и следить за их статусом.')}
-          </Muted>
+          <Logo size={38} />
+          <Text style={s.title}>{tr('Вход для координаторов')}</Text>
+          <Muted>{tr('Войдите в выданный вам рабочий аккаунт.')}</Muted>
         </View>
-        <TextField testID="email" label="E-mail" value={email} onChange={setEmail} keyboardType="email-address" autoComplete="email" />
-        <TextField testID="password" label={tr('Пароль')} value={password} onChange={setPassword} secure autoComplete={signup ? 'new-password' : 'password'} />
-        {signup ? <Muted style={{ marginTop: 6 }}>{tr('Не меньше 6 символов.')}</Muted> : null}
+        <TextField testID="email" label="E-mail" value={email} onChange={setEmail} placeholder="name@example.com" keyboardType="email-address" autoComplete="email" maxLength={120} />
+        <TextField testID="password" label={tr('Пароль')} value={password} onChange={setPassword} placeholder={tr('Введите пароль')} secure autoComplete="password" />
         <ErrorText text={error} />
-        <Button title={signup ? tr('Зарегистрироваться') : tr('Войти')} loading={busy} onPress={submit} style={{ marginTop: 20 }} />
-        <LinkButton
-          title={signup ? tr('Уже есть аккаунт? Войти') : tr('Нет аккаунта? Зарегистрироваться')}
-          onPress={() => { setMode(signup ? 'signin' : 'signup'); setError(''); }}
-          style={{ marginTop: 14, alignSelf: 'center' }}
-        />
+        <Button title={tr('Войти')} variant="dark" loading={busy} onPress={submit} style={{ marginTop: 20 }} />
+        <View style={s.hint}>
+          <Icon name="info" size={18} color={colors.steel} />
+          <Text style={s.hintText}>{tr('Пропал человек? Вход не нужен — подайте заявку без регистрации.')}</Text>
+        </View>
+        <LinkButton title={tr('Подать заявку')} onPress={() => router.replace('/new/rules')} style={{ alignSelf: 'center', marginTop: 6 }} />
       </Screen>
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
-  box: { alignItems: 'center', gap: 10, paddingVertical: 16 },
-  brand: { fontSize: 57, fontWeight: '900', letterSpacing: -4, color: colors.ink },
-  title: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: -0.8 },
+  box: { gap: 10, paddingVertical: 12 },
+  title: { fontSize: 27, fontWeight: '800', color: colors.ink, letterSpacing: -0.6, marginTop: 14 },
+  hint: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: colors.demoBg, borderRadius: 10, padding: 12, marginTop: 16 },
+  hintText: { flex: 1, color: colors.steel, fontSize: 13, lineHeight: 18 },
 });
