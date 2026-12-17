@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { summarize, weeklySpike } from '../../mobile/src/lib/analytics.ts';
+import { dailyReport, summarize, weeklySpike } from '../../mobile/src/lib/analytics.ts';
 
 function sample() {
   return { today: '2024-03-01', historyDays: 730, days: Array.from({length: 730}, () => [0, 0, 0, 0]) };
@@ -76,4 +76,18 @@ test('reproducible sensitivity check with artificial weekly counts', () => {
   }
   console.log({ tp, fp, fn, precision: tp / (tp + fp), recall: tp / (tp + fn) });
   assert.deepEqual({ tp, fp, fn }, { tp: 155, fp: 6, fn: 45 });
+});
+
+test('Bishkek cutoff, multiple pages, old openings and reopened searches', () => {
+  const r = dailyReport(Date.parse('2026-12-16T18:01:00Z'));
+  assert.equal(r.before, '2026-12-16T18:00:00.000Z');
+  const record = { created_at: '2026-12-15T18:00:00Z', status: 'closed', close_reason: 'found',
+    case_events: [{created_at: '2026-12-16T17:00:00Z'}] };
+  r.add([record, { ...record, status: 'published' }, { ...record, case_events: [] }]);
+  r.add([{ ...record, created_at: r.before }, { ...record, case_events: [{created_at: r.before}] }]);
+  assert.deepEqual(r.data.days.at(-1), [4, 1, 1, 23]);
+  assert.equal(r.data.historyDays, 1);
+  r.add([{ ...record, created_at: '2020-01-01T00:00:00Z', close_reason: 'other' }]);
+  assert.equal(r.data.historyDays, 730);
+  assert.deepEqual(r.data.days.at(-1).slice(0, 3), [4, 2, 1]);
 });

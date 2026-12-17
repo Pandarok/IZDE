@@ -2,14 +2,49 @@
 export type Day = [received: number, closed: number, found: number, totalHours: number];
 export type Analytics = {
   today: string;
-  receivedToday: number;
-  active: number;
-  pending: number;
-  waiting: number;
   historyDays: number;
   days: Day[];
 };
 export type Period = '7' | '30' | '365';
+
+type CaseTiming = {
+  created_at: string;
+  status: string;
+  close_reason: string;
+  case_events: { created_at: string }[];
+};
+
+const hour = 3600000;
+const day = 24 * hour;
+// Bishkek is UTC+6. Use the same cutoff on all devices, even abroad.
+export function dailyReport(now: number) {
+  const midnight = Math.floor((now + 6 * hour) / day) * day;
+  const cutoff = midnight - 6 * hour;
+  const data: Analytics = {
+    today: new Date(midnight).toISOString().slice(0, 10),
+    historyDays: 0,
+    days: Array.from({ length: 730 }, (): Day => [0, 0, 0, 0]),
+  };
+  const age = (time: number) => Math.ceil((cutoff - time) / day);
+  function add(rows: CaseTiming[]) {
+    for (const row of rows) {
+      const created = Date.parse(row.created_at);
+      if (!Number.isFinite(created) || created >= cutoff) continue;
+      const offset = age(created);
+      data.historyDays = Math.max(data.historyDays, Math.min(730, offset));
+      if (offset <= 730) data.days[730 - offset][0]++;
+      if (row.status !== 'closed' || !row.case_events.length) continue;
+      // The embedded query returns only the latest transition to closed.
+      const ended = Date.parse(row.case_events[0].created_at);
+      if (!Number.isFinite(ended) || ended < created || ended >= cutoff || age(ended) > 730) continue;
+      const bucket = data.days[730 - age(ended)];
+      bucket[1]++;
+      if (row.close_reason === 'found') bucket[2]++;
+      bucket[3] += (ended - created) / hour;
+    }
+  }
+  return { data, add, before: new Date(cutoff).toISOString() };
+}
 
 export function totals(days: Day[]) {
   let received = 0, closed = 0, found = 0, hours = 0;

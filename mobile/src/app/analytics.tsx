@@ -1,10 +1,10 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Segments } from '@/components/coord-ui';
 import { Button, Card, H2, Loading, Muted, Notice, P, Screen } from '@/components/ui';
-import { summarize, weeklySpike, type Analytics, type Period } from '@/lib/analytics';
+import { dailyReport, summarize, weeklySpike, type Analytics, type Period } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/lib/format';
 import { tr } from '@/lib/i18n';
@@ -30,15 +30,29 @@ function Report() {
   const [period, setPeriod] = useState<Period>('30');
   const [series, setSeries] = useState<'received' | 'found'>('received');
   const load = useCallback(async (): Promise<Analytics | null> => {
-    const { data, error } = await supabase.rpc('coordinator_analytics');
-    if (error || !data || data.days?.length !== 730) return null;
-    return data;
+    const report = dailyReport(Date.now());
+    let offset = 0;
+    // Process one page at a time. A left embed keeps cases with no closing event.
+    while (true) {
+      const { data, error, count } = await supabase.from('cases')
+        .select('created_at,status,close_reason,case_events(created_at)', { count: 'exact' })
+        .eq('is_demo', false).lt('created_at', report.before)
+        .eq('case_events.to_status', 'closed')
+        .order('created_at', { referencedTable: 'case_events', ascending: false })
+        .limit(1, { referencedTable: 'case_events' })
+        .order('created_at').order('id').range(offset, offset + 499);
+      if (error || !data || count === null) return null;
+      report.add(data);
+      offset += data.length;
+      if (offset >= count) return report.data;
+      if (!data.length) return null;
+    }
   }, []);
   const { data, loading, refreshing, refresh } = useLoader(load);
   if (loading) return <Screen><Loading /></Screen>;
   if (!data) return (
     <Screen>
-      <Notice tone="warning">{tr('Аналитика недоступна. Проверьте подключение и настройку функции coordinator_analytics в Supabase.')}</Notice>
+      <Notice tone="warning">{tr('Аналитика недоступна. Проверьте подключение и повторите попытку.')}</Notice>
       <Button title={tr('Обновить данные')} onPress={refresh} loading={refreshing} />
     </Screen>
   );
@@ -48,30 +62,6 @@ function Report() {
   const previous = report.previous;
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <H2>{tr('Сейчас')}</H2>
-      <Card style={s.grid}>
-        <Metric label={tr('Поступило сегодня')} value={data.receivedToday} />
-        <Metric label={tr('Активные поиски')} value={data.active} />
-        <Metric label={tr('В работе до публикации')} value={data.pending} />
-        <Metric label={tr('Новые без проверки ≥ 24 ч')} value={data.waiting} />
-      </Card>
-      {data.waiting > 0 ? (
-        <Notice title={tr('Проверьте очередь')} tone="warning" icon="alert">
-          <P>{tr('Начните с новых заявок, которые ждут больше суток.')}</P>
-          <Button title={tr('Открыть входящие')} variant="outline" style={{ marginTop: 8 }}
-            onPress={() => router.navigate({ pathname: '/coord/inbox', params: { tab: 'new' } })} />
-        </Notice>
-      ) : null}
-
-      <H2>{tr('Нагрузка за 7 полных дней')}</H2>
-      {!week ? <Muted>{tr('Для проверки всплесков нужно 63 полных дня истории.')}</Muted> : (
-        <Notice title={week.spike ? tr('Необычный рост обращений') : tr('Резкого роста нет')} tone={week.spike ? 'warning' : 'peach'}>
-          <P>{tr('Поступило {n}. Медиана за 8 предыдущих недель — {usual}. Порог всплеска — {limit}.',
-            { n: week.count, usual: week.usual, limit: week.threshold })}</P>
-          {week.spike ? <P>{tr('Проверьте очередь и распределите обращения между координаторами.')}</P> : null}
-        </Notice>
-      )}
-
       <H2>{tr('Итоги периода')}</H2>
       <Segments<Period> value={period} onChange={setPeriod} items={[
         ['7', tr('7 дней')], ['30', tr('30 дней')], ['365', tr('365 дней')],
@@ -108,6 +98,15 @@ function Report() {
           </View>
         ))}
       </Card>
+      <H2>{tr('Нагрузка за 7 полных дней')}</H2>
+      {!week ? <Muted>{tr('Для проверки всплесков нужно 63 полных дня истории.')}</Muted> : (
+        <Notice title={week.spike ? tr('Необычный рост обращений') : tr('Резкого роста нет')} tone={week.spike ? 'warning' : 'peach'}>
+          <P>{tr('Поступило {n}. Медиана за 8 предыдущих недель — {usual}. Порог всплеска — {limit}.',
+            { n: week.count, usual: week.usual, limit: week.threshold })}</P>
+          {week.spike ? <P>{tr('Проверьте очередь и распределите обращения между координаторами.')}</P> : null}
+        </Notice>
+      )}
+
       <Button title={tr('Обновить данные')} variant="outline" onPress={refresh} loading={refreshing} style={{ marginTop: 12 }} />
     </Screen>
   );
