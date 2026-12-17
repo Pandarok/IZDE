@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createHandler, safeText} from "../../supabase/functions/correct-text/index.ts";
+import {createHandler, safeText} from "../../supabase/functions/hyper-processor/index.ts";
 
 const origin = "https://demo.example";
 const uid = "11111111-1111-4111-8111-111111111111";

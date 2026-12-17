@@ -40,7 +40,7 @@ test("first click is local preview; no data sent until explicit confirmation", a
   assert.doesNotMatch(e.nodes.get("#ai-clothes").innerHTML, /42/);
   await e.run("sendPosterAi()");
   assert.equal(e.calls.length,1);
-  assert.equal(e.calls[0].url,"https://example.supabase.co/functions/v1/correct-text");
+  assert.equal(e.calls[0].url,"https://example.supabase.co/functions/v1/hyper-processor");
   assert.equal(e.calls[0].options.headers.Authorization,"Bearer test-session");
   assert.deepEqual(JSON.parse(e.calls[0].options.body),{field:"clothes",text:"чорная куртка размер ⟦IZDE_A⟧"});
   assert.equal(e.run("posterDraft.clothes"),"чорная куртка размер 42");

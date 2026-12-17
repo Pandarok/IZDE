@@ -39,14 +39,16 @@ Dashboard → Edge Functions → Secrets / Edge Function Secrets.
 
 Секреты добавляет владелец или администратор Supabase. URL и publishable/anon key Edge Function получает из автоматически предоставленных переменных Supabase. Не нужны secret/service_role key, новая таблица или новый проект.
 
-## 4. Развернуть correct-text (один из двух способов)
+## 4. Развернуть hyper-processor
+
+Если `hyper-processor` уже работает в подключённом проекте Supabase, переходите к проверке редактора.
 
 ### Через сайт Supabase — проще
 
 1. Dashboard → Edge Functions → Deploy a new function → Via Editor.
-2. Назовите функцию **correct-text**. Если такая функция уже есть и вы не знаете её назначения, не заменяйте её до проверки.
+2. Назовите функцию **hyper-processor**. Если такая функция уже есть и вы не знаете её назначения, не заменяйте её до проверки.
 3. Замените содержимое `index.ts` в редакторе полным содержимым файла из вашего проекта:
-   `supabase/functions/correct-text/index.ts`.
+   `supabase/functions/hyper-processor/index.ts`.
 4. Нажмите Deploy. Оставьте проверку JWT включённой. Функция дополнительно самостоятельно проверяет токен через Auth и роль coordinator в profiles.
 
 ### Через терминал (альтернатива)
@@ -57,7 +59,7 @@ Dashboard → Edge Functions → Secrets / Edge Function Secrets.
 npx supabase login
 npx supabase projects list
 npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase functions deploy correct-text --use-api
+npx supabase functions deploy hyper-processor --use-api
 ```
 
 Подставьте ID именно нужного Supabase-проекта. Docker для API-развёртывания не требуется. Это развернёт только указанную функцию, не GitHub и не миграции. Секреты всё равно нужно добавить в Dashboard. Не запускайте `supabase db push` ради этой функции.
@@ -66,7 +68,7 @@ npx supabase functions deploy correct-text --use-api
 
 Для локального статического сайта:
 
-1. В `web/config.js` измените `aiTextCorrection: false` на `aiTextCorrection: true`.
+1. Проверьте, что в `web/config.js` установлено `aiTextCorrection: true`.
 2. Убедитесь, что URL и публичный ключ Supabase относятся к проекту с функцией.
 3. В корне IZDE запустите:
 
