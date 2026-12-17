@@ -102,7 +102,7 @@ supabase db push
    update public.profiles set role = 'coordinator'
    where id = (select id from auth.users where email = 'почта@example.com');
    ```
-   Пароль не пересылайте в чатах; лучше, чтобы координатор сам задал его при первой встрече.
+   Пароль передавайте координатору лично, не в чатах.
 
 **Войти:**
 - **Приложение или сайт** (https://izde-pilot.netlify.app): на главной внизу
