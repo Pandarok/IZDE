@@ -174,3 +174,10 @@ input[type=file]{font-size:13px}
 #posterForm textarea,#posterForm input{width:100%}
 /* На телефоне предпросмотр ориентировки остаётся сверху, пока правите текст ниже */
 @media(max-width:700px){.poster.sticky{position:sticky;top:6px;z-index:3;box-shadow:0 4px 14px #0B192C33}}
+
+/* AI: локальное превью отправки и предложение рядом с полем. */
+.ai-controls{margin:6px 0 14px}
+.ai-preview{border:1px solid var(--line);border-radius:10px;background:var(--arctic);padding:12px;display:grid;gap:7px}
+.ai-preview p{margin:0}
+.ai-text{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-radius:8px;padding:9px}
+.ai-actions{display:flex;gap:8px;flex-wrap:wrap}

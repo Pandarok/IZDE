@@ -23,6 +23,8 @@ const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_KEY?.trim();
 if (!supabaseKey?.startsWith('sb_publishable_')) {
   throw new Error('Укажите публичный ключ Supabase (sb_publishable_…) в EXPO_PUBLIC_SUPABASE_KEY.');
 }
+// AI по умолчанию выключен; функция работает в том же Supabase.
+const aiTextCorrection = process.env.IZDE_AI_TEXT_CORRECTION === 'true';
 const demoMode = process.env.EXPO_PUBLIC_DEMO_MODE !== 'false';
 const privacyUrl = !demoMode || process.env.EXPO_PUBLIC_PRIVACY_URL
   ? httpsUrl('EXPO_PUBLIC_PRIVACY_URL', false).href
@@ -46,7 +48,7 @@ if (result.status !== 0) process.exit(result.status ?? 1);
 
 cpSync(join(root, 'web'), join(output, 'coordinator'), { recursive: true });
 writeFileSync(join(output, 'coordinator', 'config.js'),
-  `window.IZDE_CONFIG = ${JSON.stringify({ supabaseUrl, supabaseKey, demoMode, privacyUrl, hotline: '102' }, null, 2)};\n`);
+  `window.IZDE_CONFIG = ${JSON.stringify({ supabaseUrl, supabaseKey, aiTextCorrection, demoMode, privacyUrl, hotline: '102' }, null, 2)};\n`);
 
 // Static hosts use the existing files first and serve Expo's entry point for client routes.
 writeFileSync(join(output, '_redirects'), '/* /index.html 200\n');

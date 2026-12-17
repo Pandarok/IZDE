@@ -304,6 +304,7 @@ function go(p, id) {
 }
 
 async function route() {
+  cancelPosterAi();
   const token = ++routeToken;
   const [, p, id] = location.hash.split("/");
   page = p || (isCoord() ? "dashboard" : "home");
@@ -771,6 +772,174 @@ async function saveEdit(e) {
 // --- Ориентировка -------------------------------------------------------------
 
 let posterDraft = null, posterDraftId = null, posterTimer = null;
+let posterAiJob = null;
+const POSTER_AI_FIELDS = new Set(["clothes", "look", "belongings", "marks"]);
+const POSTER_AI_MAX = 1600;
+
+// Консервативный фильтр (не гарантия анонимности).
+function riskyText(text) {
+  const sensitive = /(?:^|[^\p{L}])(?:фио|фамили\p{L}*|отчеств\p{L}*|зовут|имя|имени|имена|атын|аты|ысым\p{L}*|паспорт\p{L}*|инн|пин|ерпп|адрес\p{L}*|дарек\p{L}*|улиц\p{L}*|ул\.|проспект\p{L}*|переул\p{L}*|микрорайон\p{L}*|мкр\.?|квартир\p{L}*|кв\.|дом\p{L}*|көчө\p{L}*|номер\s+телефон\p{L}*|тел\.|диагноз\p{L}*|заболеван\p{L}*|лекарств\p{L}*|инвалид\p{L}*|медицин\p{L}*)(?=$|[^\p{L}])/iu;
+  const proper = /\p{Lu}\p{Ll}{1,}(?:[-–]\p{Lu}?\p{Ll}+)?\s+\p{Lu}\p{Ll}{1,}/u;
+  const links = /@|https?:\/\/|www\.|\b(?:t\.me|wa\.me)\b|[\p{L}\p{N}-]+\.(?:com|org|net|kg|ru|io|me)\b/iu;
+  const phoneOrId = /(?:\p{N}[ .()\-]*){7,}/u;
+  return sensitive.test(text) || proper.test(text) || links.test(text) || phoneOrId.test(text);
+}
+
+function tokens(text) {
+  return text.match(/⟦IZDE_[A-Z]⟧/g) ?? [];
+}
+
+function safeText(text) {
+  if (typeof text !== "string" || !text.trim() || text.length > POSTER_AI_MAX) return false;
+  const marks = tokens(text);
+  if (marks.some((mark, i) => mark !== "⟦IZDE_" + String.fromCharCode(65 + i) + "⟧")) return false;
+  const description = text.replace(/⟦IZDE_[A-Z]⟧/g, "");
+  return /\p{L}/u.test(description) && !/[⟦⟧\p{N}\p{Cf}\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u.test(description) && !riskyText(description);
+}
+
+function sameTokens(a, b) {
+  return JSON.stringify(tokens(a)) === JSON.stringify(tokens(b));
+}
+
+// Не отправляем значения чисел. Подстановки хранятся только в памяти редактора.
+function maskPosterText(value) {
+  if (/[⟦⟧]/u.test(value) || riskyText(value)) return null;
+  const originals = [];
+  const masked = value.replace(/\p{N}+(?:[ .,:/()\-]+\p{N}+)*/gu, number => {
+    const token = "⟦IZDE_" + String.fromCharCode(65 + originals.length) + "⟧";
+    originals.push(number);
+    return token;
+  });
+  if (originals.length > 26 || !safeText(masked)) return null;
+  return { masked, originals };
+}
+function unmaskPosterText(mask, corrected) {
+  if (!safeText(corrected) || !sameTokens(mask.masked, corrected)) return null;
+  return corrected.replace(/⟦IZDE_([A-Z])⟧/g, (_, letter) => mask.originals[letter.charCodeAt(0) - 65]);
+}
+function posterAiAllowed() {
+  return cfg.aiTextCorrection === true && page === "poster" && isCoord()
+    && current && current.status !== "published" && !!sb;
+}
+function posterAiCurrent(job) {
+  return Boolean(job && posterAiAllowed() && posterAiJob === job
+    && routeToken === job.route && uid() === job.user && current.id === job.caseId
+    && posterDraft === job.draft && posterDraft[job.field] === job.snapshot);
+}
+function cancelPosterAi() {
+  posterAiJob?.controller?.abort();
+  posterAiJob = null;
+}
+function posterAiControls(field) {
+  if (!POSTER_AI_FIELDS.has(field) || !posterAiAllowed()) return "";
+  const job = posterAiCurrent(posterAiJob) ? posterAiJob : null;
+  if (job?.field === field) {
+    if (job.phase === "review") {
+      return '<div class="ai-preview"><b>Что будет передано Groq:</b><p class="ai-text">' + esc(job.mask.masked)
+        + '</p><p class="muted">Числа заменены метками. Проверьте, что здесь нет имён, адресов, здоровья или других персональных сведений. Если они есть — отмените и выделите безопасный фрагмент.</p>'
+        + '<div class="ai-actions">' + btn("Отправить безопасный текст", "sendPosterAi()", "small", 'type="button"')
+        + btn("Отмена", "dismissPosterAi()", "small outline", 'type="button"') + '</div></div>';
+    }
+    if (job.phase === "pending") return '<div class="ai-preview" role="status"><p>AI проверяет текст…</p><button type="button" class="btn small outline" onclick="dismissPosterAi()">Отмена</button></div>';
+    if (job.corrected === job.source) {
+      return '<div class="ai-preview" role="status"><p>AI не предложил изменений.</p><button type="button" class="btn small outline" onclick="dismissPosterAi()">Закрыть</button></div>';
+    }
+    return '<div class="ai-preview"><b>Предложение AI — проверьте все факты</b>'
+      + '<p class="muted">Было:</p><p class="ai-text">' + esc(job.source) + '</p>'
+      + '<p class="muted">Стало:</p><p class="ai-text">' + esc(job.corrected) + '</p>'
+      + '<div class="ai-actions">' + btn("Применить", "applyPosterAi()", "small", 'type="button"')
+      + btn("Оставить исходный", "dismissPosterAi()", "small outline", 'type="button"') + '</div></div>';
+  }
+  const disabled = busy || !String(posterDraft[field] || "").trim() || !!job;
+  return btn(ico("edit") + " Исправить с AI", "requestPosterAi(" + quote(field) + ")", "small outline", 'type="button"' + (disabled ? " disabled" : ""));
+}
+function syncPosterAiControls() {
+  for (const field of POSTER_AI_FIELDS) {
+    const el = $("#ai-" + field);
+    if (el) el.innerHTML = posterAiControls(field);
+  }
+}
+function dismissPosterAi() {
+  cancelPosterAi();
+  syncPosterAiControls();
+}
+function applyPosterAi() {
+  const job = posterAiJob;
+  if (busy || !posterAiCurrent(job) || job.phase !== "result" || typeof job.corrected !== "string") { dismissPosterAi(); return; }
+  const updated = job.snapshot.slice(0, job.start) + job.corrected + job.snapshot.slice(job.end);
+  if (updated.length > 1500) { toast("Текст слишком длинный. Сократите его вручную."); dismissPosterAi(); return; }
+  posterDraft[job.field] = updated;
+  const input = $("#pt-" + job.field);
+  if (input) input.value = updated;
+  dismissPosterAi();
+  clearTimeout(posterTimer);
+  drawPoster(current, $("#poster"), posterDraft).catch(e => toast(errText(e)));
+  toast("Исправление применено к черновику. Сохраните после проверки.");
+}
+function requestPosterAi(field) {
+  if (!posterAiAllowed() || busy || !POSTER_AI_FIELDS.has(field) || posterAiCurrent(posterAiJob)) return;
+  const snapshot = String(posterDraft[field] || "");
+  const input = $("#pt-" + field);
+  let start = input?.selectionStart ?? 0, end = input?.selectionEnd ?? 0;
+  if (start === end) { start = 0; end = snapshot.length; }
+  let source = snapshot.slice(start, end);
+  const leading = source.match(/^\s*/)[0].length, trailing = source.match(/\s*$/)[0].length;
+  start += leading; end -= trailing; source = snapshot.slice(start, end);
+  if (!source.trim() || source.length > 1500) { toast("Введите или выделите текст до 1500 символов."); return; }
+  const mask = maskPosterText(source);
+  if (!mask) { toast("Возможны персональные сведения или неподходящий текст. Выделите только безопасное описание."); return; }
+  cancelPosterAi();
+  posterAiJob = { field, snapshot, source, start, end, mask, draft: posterDraft, caseId: current.id,
+    route: routeToken, user: uid(), phase: "review" };
+  // Первое нажатие только открывает локальное превью. Никакого запроса.
+  syncPosterAiControls();
+}
+async function sendPosterAi() {
+  const job = posterAiJob;
+  if (busy || !posterAiCurrent(job) || job.phase !== "review") return;
+  job.phase = "pending";
+  job.controller = new AbortController();
+  syncPosterAiControls();
+  const timeout = setTimeout(() => job.controller.abort(), 45000);
+  try {
+    const { data, error } = await sb.auth.getSession();
+    if (error || !data?.session?.access_token) throw new Error("Войдите заново, чтобы использовать AI.");
+    if (!posterAiCurrent(job)) return;
+    // Передаём только поле и обезличенный фрагмент. Токен идёт в свой Supabase,
+    // не в Groq. Не отправляем id заявки, скрытые значения, анкету или фотографии.
+    const response = await fetch(cfg.supabaseUrl.replace(/\/+$/, "") + "/functions/v1/hyper-processor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: cfg.supabaseKey, Authorization: "Bearer " + data.session.access_token },
+      body: JSON.stringify({ field: job.field, text: job.mask.masked }),
+      signal: job.controller.signal, cache: "no-store", credentials: "omit", redirect: "error",
+    });
+    if (!response.ok) {
+      const messages = {
+        401: "Сессия истекла. Войдите снова.", 403: "AI недоступен: проверьте роль координатора и адрес сайта.",
+        409: "AI изменил защищённые данные или предложил сомнительный текст. Исходник не изменён.",
+        422: "Отправка заблокирована проверкой конфиденциальности.",
+        429: "Достигнут лимит AI. Исправьте текст вручную или попробуйте позже.",
+        502: "AI вернул некорректный ответ.", 503: "AI выключен или сервис недоступен.",
+        504: "AI не успел ответить. Попробуйте ещё раз.",
+      };
+      throw new Error(messages[response.status] || "AI недоступен. Исходный текст не изменён.");
+    }
+    const result = await response.json();
+    if (!posterAiCurrent(job)) return;
+    const corrected = unmaskPosterText(job.mask, result.corrected_text);
+    if (corrected === null || !corrected.trim() || corrected.length > 1500) {
+      throw new Error("Некорректный ответ AI. Исходный текст не изменён.");
+    }
+    job.corrected = corrected;
+    job.phase = "result";
+    syncPosterAiControls();
+  } catch (e) {
+    if (!posterAiCurrent(job)) return;
+    dismissPosterAi();
+    toast(e.name === "AbortError" ? "AI не успел ответить. Попробуйте ещё раз." : errText(e));
+  } finally { clearTimeout(timeout); }
+}
+
 
 // Поля редактора ориентировки: [ключ, подпись, строк]. Пустое поле — абзац не печатается.
 const POSTER_EDIT = [
@@ -797,8 +966,10 @@ function poster() {
     + '<p class="muted">Шаблон «Обычный розыск». Водяной знак и запрет на использование в личных целях печатаются всегда. Здоровье, контакты семьи и данные следователя в ориентировку не попадают.</p>'
     + (published ? '<div class="notice"><strong>Ориентировка опубликована</strong>Чтобы изменить текст, снимите её с публикации (статус «На проверке»), исправьте и опубликуйте снова.</div>' : "")
     + '<h2>Фото (до 3, по порядку нажатия)</h2><div class="picks">' + photos + "</div>"
-    + '<h2>Текст</h2><form id="posterForm" oninput="posterInput(event)">' + POSTER_EDIT.map(([k, l, rows]) =>
-      '<label class="field" for="pt-' + k + '">' + esc(l) + "</label>" + (rows > 1 ? '<textarea id="pt-' + k + '" name="' + k + '" rows="' + rows + '" maxlength="1500"' + (published ? " disabled" : "") + ">" + esc(d[k]) + "</textarea>" : '<input id="pt-' + k + '" name="' + k + '" maxlength="200" value="' + esc(d[k]) + '"' + (published ? " disabled" : "") + ">")).join("") + "</form>"
+    + '<h2>Текст</h2>'
+    + (!published && posterAiAllowed() ? '<p class="muted">AI исправляет только описания. Вы можете выделить безопасный фрагмент. Перед передачей в облако проверьте текст, после ответа — факты.</p>' : "")
+    + '<form id="posterForm" oninput="posterInput(event)">' + POSTER_EDIT.map(([k, l, rows]) =>
+      '<label class="field" for="pt-' + k + '">' + esc(l) + "</label>" + (rows > 1 ? '<textarea id="pt-' + k + '" name="' + k + '" rows="' + rows + '" maxlength="1500"' + (published ? " disabled" : "") + ">" + esc(d[k]) + "</textarea>" : '<input id="pt-' + k + '" name="' + k + '" maxlength="200" value="' + esc(d[k]) + '"' + (published ? " disabled" : "") + ">") + (!published && POSTER_AI_FIELDS.has(k) && posterAiAllowed() ? '<div class="ai-controls" id="ai-' + k + '">' + posterAiControls(k) + "</div>" : "")).join("") + "</form>"
     + (raw.length ? '<div class="card"><h2 style="margin-top:0">Сведения от заявителя</h2>' + raw.map(([l, v]) => "<p><b>" + esc(l) + ":</b> " + esc(v) + "</p>").join("") + (published || !String(c.extra_info || "").trim() ? "" : '<button class="link inline" onclick="copyExtra()">Скопировать доп. сведения в «Дополнительно»</button>') + "</div>" : "")
     + '<div class="stack">' + (published ? "" : btn("Сохранить текст", "savePosterText()", "outline") + btn("Вернуть текст из анкеты", "resetPosterText()", "outline"))
     + btn(ico("download") + " Скачать PNG", "downloadPoster()", "outline") + (published ? "" : btn("Утвердить и опубликовать", "approvePoster()")) + "</div>";
@@ -807,6 +978,10 @@ function poster() {
 function posterInput(e) {
   if (!posterDraft || !e.target.name) return;
   posterDraft[e.target.name] = e.target.value;
+  if (POSTER_AI_FIELDS.has(e.target.name)) {
+    if (posterAiJob?.field === e.target.name) cancelPosterAi();
+    syncPosterAiControls();
+  }
   clearTimeout(posterTimer);
   posterTimer = setTimeout(() => drawPoster(current, $("#poster"), posterDraft).catch(err => toast(errText(err))), 300);
 }
@@ -826,6 +1001,7 @@ function copyExtra() {
   render();
 }
 function resetPosterText() {
+  cancelPosterAi();
   posterDraft = posterDefaults(current);
   render();
   toast("Текст собран из анкеты заново. Нажмите «Сохранить текст», чтобы сохранить.");
@@ -833,6 +1009,7 @@ function resetPosterText() {
 async function savePosterText() {
   if (busy || !current) return;
   if (!posterDraft.photos.length) { toast("Выберите хотя бы одно фото"); return; }
+  dismissPosterAi();
   await updateCurrent({ poster_text: posterDraft }, "Текст ориентировки сохранён");
 }
 
@@ -1103,6 +1280,7 @@ async function approvePoster() {
     toast("Сначала отметьте проверку заявления; нужны согласие и 2 фото.");
     return;
   }
+  dismissPosterAi();
   setBusy(true, "Публикуем ориентировку…");
   try {
     const blob = await posterBlob(c, $("#poster"));
