@@ -907,7 +907,7 @@ async function sendPosterAi() {
     if (!posterAiCurrent(job)) return;
     // Передаём только поле и обезличенный фрагмент. Токен идёт в свой Supabase,
     // не в Groq. Не отправляем id заявки, скрытые значения, анкету или фотографии.
-    const response = await fetch(cfg.supabaseUrl.replace(/\/+$/, "") + "/functions/v1/correct-text", {
+    const response = await fetch(cfg.supabaseUrl.replace(/\/+$/, "") + "/functions/v1/hyper-processor", {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: cfg.supabaseKey, Authorization: "Bearer " + data.session.access_token },
       body: JSON.stringify({ field: job.field, text: job.mask.masked }),
