@@ -31,6 +31,9 @@ export default function CoordinatorHome() {
             <StatTile value={count('published')} label={tr('Активные поиски')} onPress={() => router.navigate('/coord/searches')} />
             <StatTile value={count('needs_info')} label={tr('Нужны уточнения')} hot={count('needs_info') > 0} onPress={() => inbox('needs_info')} />
           </View>
+          {profile?.role === 'coordinator' ? (
+            <Button title={tr('Умная аналитика')} variant="outline" onPress={() => router.push('/analytics')} />
+          ) : null}
           {unhandled ? (
             <Notice title={tr('Новые сообщения очевидцев: {n}', { n: unhandled })} icon="alert">
               <Button title={tr('Открыть поиски')} variant="dark" onPress={() => router.navigate('/coord/searches')} style={{ marginTop: 8 }} />

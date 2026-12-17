@@ -57,6 +57,7 @@ function RootStack() {
         <Stack.Screen name="new/success" options={{ headerShown: false, gestureEnabled: false }} />
         {/* Раздел координатора (вкладки) и экраны проверки заявки. */}
         <Stack.Screen name="coord" options={{ headerShown: false, title: 'Polaris' }} />
+        <Stack.Screen name="analytics" options={{ title: tr('Умная аналитика') }} />
         <Stack.Screen name="review/[id]" options={{ title: tr('Проверка заявки') }} />
         <Stack.Screen name="review/request/[id]" options={{ title: tr('Запрос уточнения') }} />
         <Stack.Screen name="review/publish/[id]" options={{ title: tr('Публикация') }} />
